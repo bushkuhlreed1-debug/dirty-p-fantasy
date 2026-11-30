@@ -2079,15 +2079,9 @@ export default async function Home() {
   const featuredMoment = weekMoments.length
     ? weekMoments[chicagoDay % weekMoments.length] : null;
   const recordWatches = live ? buildRecordWatches(league, displayWeek, liveScores) : [];
-  // Only request the next regular-season week; later games use neutral odds.
-  const futureScores = new Map();
-  const nextWeek = Number(week)+1;
-  const regularEnd = Number(league.regularSeasonMatchupCount)||Math.max(0,...availableWeeks);
-  if (live && displayWeek === week && nextWeek <= regularEnd && availableWeeks.includes(nextWeek)) {
-    const projections = await getEspnLiveScoreMap(season, nextWeek, {matchupRostersOnly:true,matchupPeriod:nextWeek});
-    futureScores.set(nextWeek,projections);
-  }
-  const playoffOutlook = buildPlayoffPulse(league, week, displayWeek === week ? liveScores : new Map(), true, displayWeek === week ? nflGames : {}, futureScores);
+  // Future weeks deliberately use equal win probabilities. Only this week's
+  // live scores and lineup projections affect matchup strength.
+  const playoffOutlook = buildPlayoffPulse(league, week, displayWeek === week ? liveScores : new Map(), true, displayWeek === week ? nflGames : {});
   const playoffPulse = live && displayWeek === week ? playoffOutlook : null;
   const liveStandings = live && displayWeek === week ? buildLiveStandings(standings, regularGames, displayWeek, liveScores, nflGames, n(playoffTeamCount) || PLAYOFF_TEAMS, league.playoffSeedingRule, league.regularSeasonMatchupCount) : null;
   const divisionRaces = hasTwoDivisions ? buildDivisionRaces(divisionStandings, standings, regularGames, week, league.regularSeasonMatchupCount, liveStandings) : [];
@@ -2753,7 +2747,7 @@ export default async function Home() {
             <div className="dp-playoff-pulse-header">
               <strong>Playoff odds · before vs. live scoring</strong>
               <span>Week {displayWeek} · Regular season ends Week {playoffPulse.regularSeasonEnd}</span>
-              {(playoffPulse.futureProjectedGames+playoffPulse.futureNeutralGames)>0 && <span>Future matchups: {playoffPulse.futureProjectedGames} ESPN-projected · {playoffPulse.futureNeutralGames} neutral 50/50</span>}
+              {playoffPulse.futureNeutralGames>0 && <span>Future matchups: {playoffPulse.futureNeutralGames} · neutral 50/50 odds</span>}
             </div>
             <div className="dp-playoff-pulse-rows">
               {playoffPulse.movers.map(owner => (
@@ -2783,7 +2777,7 @@ export default async function Home() {
                 </div>
               ))}
             </div>
-            <p><strong>What does the change mean?</strong> Both estimates use the same {playoffPulse.runs.toLocaleString("en-US")}-run model, with matching simulated scoring variation. Without live results uses season scoring averages for this week’s unfinished matchups; the live estimate uses current projected scores and remaining starter games. The difference measures the effect of live information, not the change since the last refresh. ESPN odds are only a separate reference. If projections hold assumes this week ends at the current projected scores. Division title odds track the automatic playoff berth separately. Future matchups use ESPN's week-specific starting lineup projections when complete projections are available for both teams. Otherwise both teams have a neutral 50/50 chance, with equal scoring distributions for tiebreakers. Only official results establish mathematical clinches and eliminations.</p>
+            <p><strong>What does the change mean?</strong> Both estimates use the same {playoffPulse.runs.toLocaleString("en-US")}-run model, with matching simulated scoring variation. Without live results uses season scoring averages for this week’s unfinished matchups; the live estimate uses current projected scores and remaining starter games. The difference measures the effect of live information, not the change since the last refresh. ESPN odds are only a separate reference. If projections hold assumes this week ends at the current projected scores. Division title odds track the automatic playoff berth separately. All future matchups use neutral 50/50 win odds and equal scoring distributions for tiebreakers, regardless of ESPN's early projections or team records. Current-week matchup projections update with live scoring. Only official results establish mathematical clinches and eliminations.</p>
           </div>
         </HomeCategory>
       )}
