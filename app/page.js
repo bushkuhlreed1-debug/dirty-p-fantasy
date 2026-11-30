@@ -322,17 +322,20 @@ function playoffPointsRace(standings, liveStandings, pulse, currentTeams, status
   const espnByOwner=new Map(currentTeams.map(t=>[Number(t.owner_id),t.espn_playoff_pct]));
   let fallback=false;
   const rows=standings.flatMap(t=>{
-    if(statusMap.get(t.ownerId)==="Division Leader")return [];
+    const position=statusMap.get(t.ownerId);
+    if(position==="Division Leader")return [];
     const modelStatus=statusByOwner.get(t.ownerId);
     const espn=espnByOwner.get(t.ownerId);
     const hasEspn=espn!=null&&espn!==""&&Number.isFinite(Number(espn));
-    if(modelStatus==="Eliminated"||modelStatus==="Clinched")return [];
-    // ESPN's published 0%/100% also removes settled teams from this
-    // focused race, even if the conservative record-only model is undecided.
-    if(hasEspn&&(Number(espn)===0||Number(espn)===1)){fallback=true;return [];}
-    if(!modelStatus)fallback=true;
+    if(modelStatus==="Eliminated")return [];
+    const clinched=modelStatus==="Clinched";
+    const espnClinched=!clinched&&hasEspn&&Number(espn)===1;
+    if(!clinched&&!espnClinched&&hasEspn&&Number(espn)===0){fallback=true;return [];}
+    if((clinched||espnClinched)&&position!=="Wild Card"&&position!=="Playoff Position")return [];
+    if(!modelStatus||espnClinched)fallback=true;
     return [{...t,racePoints:liveStandings?.byId.get(t.ownerId)?.pf??t.pointsFor,
-      raceStatus:modelStatus?"In contention":hasEspn?"In contention (ESPN)":"Status unavailable"}];
+      raceStatus:clinched?"Clinched playoff berth":espnClinched?"ESPN 100%":position==="Wild Card"?"Current wild card":position==="Playoff Position"?"Current playoff spot":"Chasing a wild card",
+      raceClinched:clinched||espnClinched}];
   }).sort((a,b)=>b.racePoints-a.racePoints||a.ownerName.localeCompare(b.ownerName));
   return {rows,fallback};
 }
@@ -2621,7 +2624,7 @@ export default async function Home() {
             <span>{pointsRace.rows.length} {pointsRace.rows.length === 1 ? "team" : "teams"} · {liveStandings ? "LIVE" : "ESPN totals"}</span>
           </div>
           <p className="dp-points-race-note">
-            Points For comes into play if teams finish with the same record{pointsDecide ? ". The team with more total fantasy points holds the scoring tiebreaker." : " and points scored is the deciding tiebreaker."} Includes current wild cards and eligible teams chasing a wild-card berth. Current division leaders, clinched teams and eliminated teams are excluded.
+            Points For comes into play if teams finish with the same record{pointsDecide ? ". The team with more total fantasy points holds the scoring tiebreaker." : " and points scored is the deciding tiebreaker."} Includes current wild cards (even if they have clinched) and eligible teams chasing a wild-card berth. Current division leaders and eliminated teams are excluded. Clinched teams are marked separately.
           </p>
           {pointsRace.rows.length > 0 ? (
             <div className="dp-points-race-table">
@@ -2631,7 +2634,7 @@ export default async function Home() {
                   {pointsRace.rows.map((t,i)=>(
                     <tr key={t.ownerId}>
                       <td>{1+pointsRace.rows.filter(other=>other.racePoints>t.racePoints).length}</td>
-                      <td><b>{t.ownerName}</b><small>{statusMap.get(t.ownerId) === "Wild Card" ? "Current wild card" : statusMap.get(t.ownerId) === "Playoff Position" ? "Current playoff spot" : "Chasing a wild card"}</small></td>
+                      <td><b>{t.ownerName}</b><small className={t.raceClinched?"dp-race-clinched":undefined}>{t.raceStatus}</small></td>
                       <td>{record(t)}</td>
                       <td><strong>{points(t.racePoints)}</strong></td>
                     </tr>
@@ -2640,7 +2643,7 @@ export default async function Home() {
               </table>
             </div>
           ) : <p className="dp-points-race-note">No teams remaining in the wild-card race.</p>}
-          {pointsRace.fallback && <p className="dp-points-race-note">This race also excludes teams with ESPN's published odds of exactly 0% or 100%; those odds are not mathematical proof.</p>}
+          {pointsRace.fallback && <p className="dp-points-race-note">ESPN's published odds may be used when identifying contenders; 0% and 100% are not mathematical proof.</p>}
         </section>
         {liveStandings?.comparisons.length > 0 && (
           <div className="dp-live-standing-gaps">
@@ -3075,6 +3078,7 @@ export default async function Home() {
         .dp-points-race-table th { font-size:10px; color:var(--dp-muted); white-space:nowrap; }
         .dp-points-race-table td:last-child, .dp-points-race-table th:last-child { text-align:right; white-space:nowrap; }
         .dp-points-race-table td small { display:block; color:var(--dp-muted); margin-top:3px; font-size:10px; }
+        .dp-points-race-table td small.dp-race-clinched { color:var(--dp-green); font-weight:800; }
         .dp-points-race-table tr:last-child td { border-bottom:0; }
         .dp-live-standing-sub { display:block; margin-top:4px; font-size:10px; color:var(--dp-muted); white-space:nowrap; }
         .dp-live-standing-gaps { margin-top:12px; border:1px solid var(--dp-line); background:var(--dp-soft); padding:12px; border-radius:10px; display:grid; gap:8px; font-size:12px; }
