@@ -256,10 +256,14 @@ function playoffPointsRace(standings, liveStandings, pulse, currentTeams) {
   const rows=standings.flatMap(t=>{
     const modelStatus=statusByOwner.get(t.ownerId);
     const espn=espnByOwner.get(t.ownerId);
+    const hasEspn=espn!=null&&espn!==""&&Number.isFinite(Number(espn));
+    if(modelStatus==="Eliminated"||modelStatus==="Clinched")return [];
+    // ESPN's published 0%/100% also removes settled teams from this
+    // focused race, even if the conservative record-only model is undecided.
+    if(hasEspn&&(Number(espn)===0||Number(espn)===1)){fallback=true;return [];}
     if(!modelStatus)fallback=true;
-    if(modelStatus==="Eliminated"||(!modelStatus&&espn!=null&&espn!==""&&Number(espn)===0))return [];
     return [{...t,racePoints:liveStandings?.byId.get(t.ownerId)?.pf??t.pointsFor,
-      raceStatus:modelStatus==="Clinched"?"Clinched":modelStatus?"In contention":espn!=null&&espn!==""&&Number(espn)===1?"ESPN 100%":espn==null||espn===""?"Status unavailable":"In contention (ESPN)"}];
+      raceStatus:modelStatus?"In contention":hasEspn?"In contention (ESPN)":"Status unavailable"}];
   }).sort((a,b)=>b.racePoints-a.racePoints||a.ownerName.localeCompare(b.ownerName));
   return {rows,fallback};
 }
@@ -2516,7 +2520,7 @@ export default async function Home() {
             <span>{pointsRace.rows.length} {pointsRace.rows.length === 1 ? "team" : "teams"} · {liveStandings ? "LIVE" : "ESPN totals"}</span>
           </div>
           <p className="dp-points-race-note">
-            Points For comes into play if teams finish with the same record{pointsDecide ? ". The team with more total fantasy points holds the scoring tiebreaker." : " and points scored is the deciding tiebreaker."} Only teams still in the playoff picture are shown, including clinched teams.
+            Points For comes into play if teams finish with the same record{pointsDecide ? ". The team with more total fantasy points holds the scoring tiebreaker." : " and points scored is the deciding tiebreaker."} Only teams still competing for a playoff berth are shown. Clinched and eliminated teams are excluded.
           </p>
           {pointsRace.rows.length > 0 ? (
             <div className="dp-points-race-table">
@@ -2534,8 +2538,8 @@ export default async function Home() {
                 </tbody>
               </table>
             </div>
-          ) : <p className="dp-points-race-note">No remaining teams available.</p>}
-          {pointsRace.fallback && <p className="dp-points-race-note">When mathematical status is unavailable, ESPN's published odds are used to identify remaining teams.</p>}
+          ) : <p className="dp-points-race-note">No teams remaining in the playoff race.</p>}
+          {pointsRace.fallback && <p className="dp-points-race-note">This race also excludes teams with ESPN's published odds of exactly 0% or 100%; those odds are not mathematical proof.</p>}
         </section>
         {liveStandings?.comparisons.length > 0 && (
           <div className="dp-live-standing-gaps">
