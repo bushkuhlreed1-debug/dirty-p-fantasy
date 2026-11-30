@@ -336,7 +336,10 @@ function playoffPointsRace(standings, liveStandings, pulse, currentTeams, status
     return [{...t,racePoints:liveStandings?.byId.get(t.ownerId)?.pf??t.pointsFor,
       raceStatus:clinched?"Clinched playoff berth":espnClinched?"ESPN 100%":position==="Wild Card"?"Current wild card":position==="Playoff Position"?"Current playoff spot":"Chasing a wild card",
       raceClinched:clinched||espnClinched}];
-  }).sort((a,b)=>b.racePoints-a.racePoints||a.ownerName.localeCompare(b.ownerName));
+  }).sort((a,b)=>{
+    const pct=t=>(t.wins+t.ties/2)/Math.max(1,t.wins+t.losses+t.ties);
+    return pct(b)-pct(a)||b.racePoints-a.racePoints||a.ownerName.localeCompare(b.ownerName);
+  });
   return {rows,fallback};
 }
 
@@ -2618,13 +2621,13 @@ export default async function Home() {
         <section className="dp-points-race" aria-label="Wild Card Points Race">
           <div className="dp-points-race-heading">
             <div>
-              <p className="eyebrow">PLAYOFF TIEBREAKER</p>
+              <p className="eyebrow">RECORD FIRST · POINTS FOR TIEBREAKER</p>
               <h3>Wild Card Points Race</h3>
             </div>
             <span>{pointsRace.rows.length} {pointsRace.rows.length === 1 ? "team" : "teams"} · {liveStandings ? "LIVE" : "ESPN totals"}</span>
           </div>
           <p className="dp-points-race-note">
-            Points For comes into play if teams finish with the same record{pointsDecide ? ". The team with more total fantasy points holds the scoring tiebreaker." : " and points scored is the deciding tiebreaker."} Includes current wild cards (even if they have clinched) and eligible teams chasing a wild-card berth. Current division leaders and eliminated teams are excluded. Clinched teams are marked separately.
+            Ranked by official win-loss record first, then live Points For when records are tied. {pointsDecide ? "Points For comes into play if teams finish with the same record." : "Final seeding follows the configured league tiebreaker."} Includes current wild cards (even if they have clinched) and eligible teams chasing a wild-card berth. Current division leaders and eliminated teams are excluded. Clinched teams are marked separately.
           </p>
           {pointsRace.rows.length > 0 ? (
             <div className="dp-points-race-table">
@@ -2633,7 +2636,7 @@ export default async function Home() {
                 <tbody>
                   {pointsRace.rows.map((t,i)=>(
                     <tr key={t.ownerId}>
-                      <td>{1+pointsRace.rows.filter(other=>other.racePoints>t.racePoints).length}</td>
+                      <td>{i+1}</td>
                       <td><b>{t.ownerName}</b><small className={t.raceClinched?"dp-race-clinched":undefined}>{t.raceStatus}</small></td>
                       <td>{record(t)}</td>
                       <td><strong>{points(t.racePoints)}</strong></td>
