@@ -317,13 +317,22 @@ function buildDivisionRaces(divisions, standings, schedule, week, end, liveStand
   });
 }
 
-function playoffPointsRace(standings, liveStandings, pulse, currentTeams, statusMap) {
+function playoffPointsRace(standings, liveStandings, pulse, currentTeams, statusMap, divisionRaces = []) {
   const statusByOwner=new Map((pulse?.movers||[]).map(t=>[Number(t.ownerId),t.status]));
   const espnByOwner=new Map(currentTeams.map(t=>[Number(t.owner_id),t.espn_playoff_pct]));
+  const pct=t=>(t.wins+t.ties/2)/Math.max(1,t.wins+t.losses+t.ties);
+  const tiedLeaders=new Set();
+  for(const race of divisionRaces){
+    const pool=standings.filter(t=>String(t.divisionId)===String(race.id));
+    const best=Math.max(...pool.map(pct));
+    const tied=pool.filter(t=>Math.abs(pct(t)-best)<1e-10);
+    if(tied.length>1)for(const t of tied)tiedLeaders.add(t.ownerId);
+  }
   let fallback=false;
   const rows=standings.flatMap(t=>{
     const position=statusMap.get(t.ownerId);
-    if(position==="Division Leader")return [];
+    const tiedLeader=position==="Division Leader"&&tiedLeaders.has(t.ownerId);
+    if(position==="Division Leader"&&!tiedLeader)return [];
     const modelStatus=statusByOwner.get(t.ownerId);
     const espn=espnByOwner.get(t.ownerId);
     const hasEspn=espn!=null&&espn!==""&&Number.isFinite(Number(espn));
@@ -331,13 +340,12 @@ function playoffPointsRace(standings, liveStandings, pulse, currentTeams, status
     const clinched=modelStatus==="Clinched";
     const espnClinched=!clinched&&hasEspn&&Number(espn)===1;
     if(!clinched&&!espnClinched&&hasEspn&&Number(espn)===0){fallback=true;return [];}
-    if((clinched||espnClinched)&&position!=="Wild Card"&&position!=="Playoff Position")return [];
+    if((clinched||espnClinched)&&!tiedLeader&&position!=="Wild Card"&&position!=="Playoff Position")return [];
     if(!modelStatus||espnClinched)fallback=true;
     return [{...t,racePoints:liveStandings?.byId.get(t.ownerId)?.pf??t.pointsFor,
-      raceStatus:clinched?"Clinched playoff berth":espnClinched?"ESPN 100%":position==="Wild Card"?"Current wild card":position==="Playoff Position"?"Current playoff spot":"Chasing a wild card",
+      raceStatus:clinched?"Clinched playoff berth":espnClinched?"ESPN 100%":tiedLeader?"Tied for division lead":position==="Wild Card"?"Current wild card":position==="Playoff Position"?"Current playoff spot":"Chasing a wild card",
       raceClinched:clinched||espnClinched}];
   }).sort((a,b)=>{
-    const pct=t=>(t.wins+t.ties/2)/Math.max(1,t.wins+t.losses+t.ties);
     return pct(b)-pct(a)||b.racePoints-a.racePoints||a.ownerName.localeCompare(b.ownerName);
   });
   return {rows,fallback};
@@ -2082,8 +2090,8 @@ export default async function Home() {
   const playoffOutlook = buildPlayoffPulse(league, week, displayWeek === week ? liveScores : new Map(), true, displayWeek === week ? nflGames : {}, futureScores);
   const playoffPulse = live && displayWeek === week ? playoffOutlook : null;
   const liveStandings = live && displayWeek === week ? buildLiveStandings(standings, regularGames, displayWeek, liveScores, nflGames, n(playoffTeamCount) || PLAYOFF_TEAMS, league.playoffSeedingRule, league.regularSeasonMatchupCount) : null;
-  const pointsRace = playoffPointsRace(standings, liveStandings, playoffOutlook, currentTeams, statusMap);
   const divisionRaces = hasTwoDivisions ? buildDivisionRaces(divisionStandings, standings, regularGames, week, league.regularSeasonMatchupCount, liveStandings) : [];
+  const pointsRace = playoffPointsRace(standings, liveStandings, playoffOutlook, currentTeams, statusMap, divisionRaces);
   const pointsRaceRule = String(league.playoffSeedingRule || "").toUpperCase();
   const pointsDecide = /TOTAL_POINTS|POINTS_FOR|POINTS_SCORED/.test(pointsRaceRule) && !/AGAINST/.test(pointsRaceRule);
 
@@ -2635,7 +2643,7 @@ export default async function Home() {
             <span>{pointsRace.rows.length} {pointsRace.rows.length === 1 ? "team" : "teams"} · {liveStandings ? "LIVE" : "ESPN totals"}</span>
           </summary>
           <p className="dp-points-race-note">
-            Ranked by official win-loss record first, then live Points For when records are tied. {pointsDecide ? "Points For comes into play if teams finish with the same record." : "Final seeding follows the configured league tiebreaker."} Includes current wild cards (even if they have clinched) and eligible teams chasing a wild-card berth. Current division leaders and eliminated teams are excluded. Clinched teams are marked separately.
+            Ranked by official win-loss record first, then live Points For when records are tied. {pointsDecide ? "Points For comes into play if teams finish with the same record." : "Final seeding follows the configured league tiebreaker."} Includes current wild cards (even if they have clinched) and eligible teams chasing a wild-card berth. Outright division leaders and eliminated teams are excluded. A division leader joins only when first place in an unclinched division is tied in the official standings. Clinched teams are marked separately.
           </p>
           {pointsRace.rows.length > 0 ? (
             <div className="dp-points-race-table">
