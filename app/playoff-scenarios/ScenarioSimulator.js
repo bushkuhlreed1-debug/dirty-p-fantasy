@@ -68,6 +68,121 @@ function resultLines(
 // EXTENDED PLAYOFF PATHS: EXACT OR SAMPLED
 // ==================================================
 
+function scoringRequirements(teams,games,winners,ownerId,playoffCount,completedGames=[],seedingRule=""){
+  const rows=teams.map(t=>({...t}));
+  const byId=new Map(rows.map(t=>[t.ownerId,t]));
+  const owner=byId.get(ownerId);
+  if(!owner)return null;
+  const played=t=>(Number(t.wins)||0)+(Number(t.losses)||0)+(Number(t.ties)||0);
+  const rate=t=>((Number(t.wins)||0)+(Number(t.ties)||0)/2)/Math.max(1,played(t));
+  const official=new Map(rows.map(t=>[t.ownerId,{points:0,count:0}]));
+  const head=new Map();
+  const addHead=(h,a,win)=>{
+    if(win!==h&&win!==a)return;
+    const key=[h,a].sort((x,y)=>x-y).join(":");
+    const v=head.get(key)||new Map();
+    v.set(win,(v.get(win)||0)+1);head.set(key,v);
+  };
+  const seen=new Set();
+  for(const g of completedGames){
+    if(!g.completed||g.is_playoff||g.is_consolation||g.is_championship||g.is_third_place||/playoff|consolation/.test(String(g.matchup_type||"").toLowerCase()))continue;
+    const h=Number(g.home_owner_id),a=Number(g.away_owner_id);
+    const key=[g.matchup_period,...[h,a].sort((x,y)=>x-y)].join(":");
+    if(seen.has(key)||!official.has(h)||!official.has(a))continue;
+    if(g.home_score==null||g.away_score==null||!Number.isFinite(Number(g.home_score))||!Number.isFinite(Number(g.away_score)))continue;
+    seen.add(key);
+    official.get(h).points+=Number(g.home_score);official.get(h).count++;
+    official.get(a).points+=Number(g.away_score);official.get(a).count++;
+    const win=String(g.winner||"").toUpperCase();
+    addHead(h,a,win==="HOME"?h:win==="AWAY"?a:null);
+  }
+  const completedBasis=rows.every(t=>official.get(t.ownerId).count===played(t));
+  for(const t of rows)t.pointsBase=completedBasis?official.get(t.ownerId).points:Number(t.pointsFor)||0;
+  games.forEach((g,i)=>{
+    const h=byId.get(g.homeId),a=byId.get(g.awayId),win=winners[i];
+    if(!h||!a||(win!==g.homeId&&win!==g.awayId))return;
+    const w=win===g.homeId?h:a,l=w===h?a:h;
+    w.wins=(Number(w.wins)||0)+1;l.losses=(Number(l.losses)||0)+1;
+    addHead(g.homeId,g.awayId,win);
+  });
+  const rivals=rows.filter(t=>t.ownerId!==ownerId&&Math.abs(rate(t)-rate(owner))<1e-9);
+  if(!rivals.length)return null;
+  const divisions=new Map();
+  for(const t of rows){
+    if(t.divisionId==null||t.divisionId==="")continue;
+    const k=String(t.divisionId);
+    if(!divisions.has(k))divisions.set(k,[]);
+    divisions.get(k).push(t);
+  }
+  const hasDivisions=divisions.size===2&&[...divisions.values()].flat().length===rows.length;
+  function qualifies(behind){
+    const compare=(a,b)=>{
+      const diff=rate(b)-rate(a);
+      if(Math.abs(diff)>1e-9)return diff;
+      const priority=t=>t.ownerId===ownerId?1:behind.has(t.ownerId)?0:2;
+      if(Math.abs(rate(a)-rate(owner))<1e-9){
+        const d=priority(b)-priority(a);if(d)return d;
+      }
+      return b.pointsBase-a.pointsBase||a.ownerId-b.ownerId;
+    };
+    const leaders=hasDivisions?[...divisions.values()].map(g=>[...g].sort(compare)[0]):[];
+    const chosen=new Set(leaders.map(t=>t.ownerId));
+    return [...leaders,...rows.filter(t=>!chosen.has(t.ownerId)).sort(compare)].slice(0,playoffCount).some(t=>t.ownerId===ownerId);
+  }
+  if(qualifies(new Set()))return null;
+  const rule=String(seedingRule||"").toUpperCase();
+  const isPF=/TOTAL_POINTS|POINTS_FOR|POINTS_SCORED/.test(rule)&&!/AGAINST/.test(rule);
+  const h2h=/H2H|HEAD.TO.HEAD/.test(rule);
+  const single=rivals.length===1?rivals[0]:null;
+  const direct=single?head.get([ownerId,single.ownerId].sort((a,b)=>a-b).join(":")):null;
+  const equalH2H=single&&(direct?.get(ownerId)||0)===(direct?.get(single.ownerId)||0);
+  const pointsApply=isPF||(h2h&&equalH2H&&completedBasis);
+  const finalRecord=[owner.wins,owner.losses,...(owner.ties?[owner.ties]:[])].join("-");
+  if(h2h&&single&&!equalH2H&&completedBasis){
+    const ahead=(direct?.get(ownerId)||0)>(direct?.get(single.ownerId)||0);
+    return {record:finalRecord,options:[],note:ahead?"The projected head-to-head record gives you the tiebreaker; no points margin is required.":"The projected head-to-head record favors your rival; outscoring them alone cannot win this tiebreaker.",completedBasis};
+  }
+  if(rivals.length>12)return null;
+  const masks=Array.from({length:2**rivals.length},(_,i)=>i).sort((a,b)=>a.toString(2).replace(/0/g,"").length-b.toString(2).replace(/0/g,"").length);
+  const minimal=[];
+  for(const mask of masks){
+    if(minimal.some(m=>(mask&m)===m))continue;
+    if(qualifies(new Set(rivals.filter((_,i)=>mask&(1<<i)).map(t=>t.ownerId))))minimal.push(mask);
+  }
+  if(!minimal.length)return null;
+  const options=minimal.map(mask=>rivals.filter((_,i)=>mask&(1<<i)).map(t=>({
+    id:t.ownerId,name:t.ownerName,margin:(Math.round(t.pointsBase*100)-Math.round(owner.pointsBase*100)+1)/100
+  })));
+  return {record:finalRecord,options,completedBasis,
+    note:pointsApply?null:h2h?"Points targets are conditional on the head-to-head tiebreaker reaching points scored.":rule?"Points targets are illustrative; the configured ESPN tiebreaker is not total points.":"Points targets assume total points scored is the deciding tiebreaker; ESPN's rule is unconfirmed."};
+}
+
+function ScenarioScoring({ requirement }) {
+  if (!requirement) return null;
+  const fmt = value => Math.abs(value).toLocaleString("en-US", {minimumFractionDigits:2,maximumFractionDigits:2});
+  return (
+    <div style={{padding:"10px 13px",borderTop:"1px solid var(--dp-deep-line)",background:"var(--dp-soft)",fontSize:12,lineHeight:1.5}}>
+      <b>Scoring tiebreaker · final record {requirement.record}</b>
+      {requirement.note && <div className="dp-muted">{requirement.note}</div>}
+      {requirement.options.map((option,i)=>(
+        <div key={i} style={{marginTop:6}}>
+          {requirement.options.length>1 && <strong>{i===0?"Option 1":`OR option ${i+1}`}</strong>}
+          {option.map(r=>(
+            <div key={r.id}>
+              {r.margin>0
+                ? <>{requirement.note?"Outscore":"Must outscore"} <b>{r.name}</b> by at least <b>{fmt(r.margin)} pts</b></>
+                : r.margin===0
+                ? <>Match or outscore <b>{r.name}</b></>
+                : <>Can be outscored by <b>{r.name}</b> by up to <b>{fmt(r.margin)} pts</b> and stay ahead</>}
+            </div>
+          ))}
+        </div>
+      ))}
+      {requirement.options.length>0&&<small className="dp-muted">Combined scoring across all remaining games, {requirement.completedBasis?"from finalized season scores":"from ESPN standings points (may include live scoring)"}; targets ensure a strict points lead.</small>}
+    </div>
+  );
+}
+
 function FinalPaths({
   owner,
   teams,
@@ -76,6 +191,8 @@ function FinalPaths({
   playoffCount,
   byId,
   outcomeRows,
+  completedGames,
+  seedingRule,
 }) {
   const [finish, setFinish] =
     useState("all");
@@ -355,6 +472,7 @@ function FinalPaths({
             byId
           );
 
+          const requirement = entry.kinds.get(owner.ownerId) === "hunt" ? scoringRequirements(teams, games, entry.winners, owner.ownerId, playoffCount, completedGames, seedingRule) : null;
           return (
             <div
               className="dp-path"
@@ -388,6 +506,7 @@ function FinalPaths({
                 </span>
               </button>
 
+              <ScenarioScoring requirement={requirement}/>
               {opened === index && (
                 <div className="dp-path-body">
                   <b>Your Games</b>
@@ -1133,6 +1252,8 @@ export default function ScenarioSimulator({
                     outcomeRows={scenarios.outcomeRows}
                     playoffCount={playoffCount}
                     byId={byId}
+                    completedGames={completedGames}
+                    seedingRule={seedingRule}
                   />
                 )}
 
