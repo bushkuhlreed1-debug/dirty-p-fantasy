@@ -249,6 +249,67 @@ function seriesText(series, a, b) {
 // STANDINGS
 // =====================================================
 
+function buildDivisionRaces(divisions, standings, schedule, week, end, liveStandings) {
+  if(divisions.length!==2||divisions.some(d=>d.id==="unassigned"))return [];
+  const last=Number(end)||Math.max(0,...schedule.map(g=>Number(g.matchup_period)||0));
+  const pending=[...new Map(schedule.filter(g=>Number(g.matchup_period)>=Number(week)&&Number(g.matchup_period)<=last&&!g.completed&&!g.is_final&&String(g.status||"").toUpperCase()!=="FINAL"&&!["HOME","AWAY","TIE"].includes(String(g.winner||"").toUpperCase())).map(g=>[[g.matchup_period,...[Number(g.home_owner_id),Number(g.away_owner_id)].sort((a,b)=>a-b)].join(":"),{week:Number(g.matchup_period),h:Number(g.home_owner_id),a:Number(g.away_owner_id)}])).values()];
+  const names=new Map(standings.map(t=>[t.ownerId,t.ownerName.split(" ")[0]]));
+  const pct=t=>(t.wins+t.ties/2)/Math.max(1,t.wins+t.losses+t.ties);
+  const fmt=t=>`${t.wins}-${t.losses}${t.ties?`-${t.ties}`:""}`;
+  return divisions.flatMap(d=>{
+    const ids=new Set(d.teams.map(t=>t.ownerId));
+    const games=pending.filter(g=>ids.has(g.h)||ids.has(g.a));
+    if(!games.length)return [];
+    const remaining=t=>games.filter(g=>g.h===t.ownerId||g.a===t.ownerId);
+    const rows=d.teams.map(t=>({...t,remaining:remaining(t),racePoints:liveStandings?.byId.get(t.ownerId)?.pf??t.pointsFor}));
+    const leader=rows[0];
+    const lower=t=>pct({...t,losses:t.losses+t.remaining.length});
+    const upper=t=>pct({...t,wins:t.wins+t.remaining.length});
+    let candidates=rows.filter(t=>upper(t)+1e-10>=Math.max(...rows.filter(o=>o.ownerId!==t.ownerId).map(lower)));
+    // Resolve shared-opponent constraints in the remaining schedule. Any tied
+    // best record is treated as potentially winning on future scoring.
+    if(games.length<=10){
+      const possible=new Set(),state=new Map(rows.map(t=>[t.ownerId,{...t}]));
+      function visit(k){
+        if(possible.size===candidates.length)return;
+        if(k===games.length){
+          const max=Math.max(...[...state.values()].map(pct));
+          for(const t of candidates)if(pct(state.get(t.ownerId))+1e-10>=max)possible.add(t.ownerId);
+          return;
+        }
+        const {h,a}=games[k];
+        for(const [hk,ak] of [["wins","losses"],["losses","wins"],["ties","ties"]]){
+          if(state.has(h))state.get(h)[hk]++;
+          if(state.has(a))state.get(a)[ak]++;
+          visit(k+1);
+          if(state.has(h))state.get(h)[hk]--;
+          if(state.has(a))state.get(a)[ak]--;
+        }
+      }
+      visit(0);
+      candidates=candidates.filter(t=>possible.has(t.ownerId));
+    }
+    if(candidates.length<2)return [];
+    const opponent=(t,g)=>names.get(g.h===t.ownerId?g.a:g.h)||"Opponent";
+    const contenders=candidates.map(t=>({...t,best:fmt({...t,wins:t.wins+t.remaining.length}),games:t.remaining.map(g=>({week:g.week,opponent:opponent(t,g)})),gap:Math.round((leader.racePoints-t.racePoints)*100)/100,
+      winOutGuarantees:rows.filter(o=>o.ownerId!==t.ownerId).every(o=>{
+        const shared=o.remaining.filter(g=>g.h===t.ownerId||g.a===t.ownerId).length;
+        return upper(t)>pct({...o,wins:o.wins+o.remaining.length-shared,losses:o.losses+shared})+1e-10;
+      })}));
+    const chase=contenders.find(t=>t.ownerId!==leader.ownerId&&leader.wins===t.wins+1&&leader.losses+1===t.losses&&leader.ties===t.ties&&t.remaining.some(g=>g.week===Number(week))&&leader.remaining.some(g=>g.week===Number(week)));
+    let showdown=null;
+    if(chase&&Number(week)===last-1&&chase.remaining.length===2&&leader.remaining.length===2){
+      const lg=leader.remaining.find(g=>g.week===Number(week)),cg=chase.remaining.find(g=>g.week===Number(week));
+      const otherMax=Math.max(-1,...rows.filter(t=>t.ownerId!==leader.ownerId&&t.ownerId!==chase.ownerId).map(upper));
+      const tied={...leader,losses:leader.losses+1};
+      const winningPct=pct({...tied,wins:tied.wins+1});
+      const losingPct=pct({...tied,losses:tied.losses+1});
+      showdown={leader:names.get(leader.ownerId),chaser:names.get(chase.ownerId),leaderOpponent:opponent(leader,lg),chaserOpponent:opponent(chase,cg),tiedRecord:fmt(tied),nextWeek:last,leaderNext:opponent(leader,leader.remaining.find(g=>g.week===last)),chaserNext:opponent(chase,chase.remaining.find(g=>g.week===last)),winningRecord:fmt({...tied,wins:tied.wins+1}),losingRecord:fmt({...tied,losses:tied.losses+1}),othersCanTieWin:otherMax+1e-10>=winningPct,othersCanTieLoss:otherMax+1e-10>=losingPct};
+    }
+    return [{id:d.id,name:d.name,leader:leader.ownerName.split(" ")[0],contenders,showdown}];
+  });
+}
+
 function playoffPointsRace(standings, liveStandings, pulse, currentTeams, statusMap) {
   const statusByOwner=new Map((pulse?.movers||[]).map(t=>[Number(t.ownerId),t.status]));
   const espnByOwner=new Map(currentTeams.map(t=>[Number(t.owner_id),t.espn_playoff_pct]));
@@ -2001,6 +2062,7 @@ export default async function Home() {
   const playoffPulse = live && displayWeek === week ? playoffOutlook : null;
   const liveStandings = live && displayWeek === week ? buildLiveStandings(standings, regularGames, displayWeek, liveScores, nflGames, n(playoffTeamCount) || PLAYOFF_TEAMS, league.playoffSeedingRule, league.regularSeasonMatchupCount) : null;
   const pointsRace = playoffPointsRace(standings, liveStandings, playoffOutlook, currentTeams, statusMap);
+  const divisionRaces = hasTwoDivisions ? buildDivisionRaces(divisionStandings, standings, regularGames, week, league.regularSeasonMatchupCount, liveStandings) : [];
   const pointsRaceRule = String(league.playoffSeedingRule || "").toUpperCase();
   const pointsDecide = /TOTAL_POINTS|POINTS_FOR|POINTS_SCORED/.test(pointsRaceRule) && !/AGAINST/.test(pointsRaceRule);
 
@@ -2512,6 +2574,33 @@ export default async function Home() {
           )}
         </div>
 
+        {divisionRaces.map(race=>(
+          <section key={race.id} className="dp-points-race" aria-label={race.name+" Division Title Race"}>
+            <div className="dp-points-race-heading">
+              <div><p className="eyebrow">AUTOMATIC PLAYOFF BERTH</p><h3>Division Title Race</h3></div>
+              <span>{race.name} · {liveStandings ? "LIVE" : "ESPN totals"}</span>
+            </div>
+            <p className="dp-points-race-note">The division winner automatically qualifies for the playoffs. Only divisions still up for grabs and teams that can still tie or finish with the best record are shown. {pointsDecide ? "Points For decides tied final records." : "Tied records are subject to the league tiebreaker."}</p>
+            <div className="dp-points-race-table"><table>
+              <thead><tr><th>Owner</th><th>Record</th><th>Best finish</th><th>{liveStandings?"Live PF":"PF"}</th></tr></thead>
+              <tbody>{race.contenders.map(t=>(
+                <tr key={t.ownerId}><td><b>{first(t.ownerName)}</b><small>{statusMap.get(t.ownerId)==="Division Leader"?"Current leader":"Still in contention"}</small><small>{t.games.map(g=>"W"+g.week+" vs "+g.opponent).join(" · ")}</small></td><td>{record(t)}</td><td>{t.best}</td><td><strong>{points(t.racePoints)}</strong><small>{t.gap===0?"Level with leader":t.gap>0?points(t.gap)+" behind leader":points(-t.gap)+" ahead of leader"}</small></td></tr>
+              ))}</tbody>
+            </table></div>
+            {race.showdown && <div className="dp-division-scenario">
+              <strong>Week {race.showdown.nextWeek} division showdown</strong>
+              <p>If {race.showdown.leader} loses to {race.showdown.leaderOpponent} and {race.showdown.chaser} beats {race.showdown.chaserOpponent} this week, both enter the final week at {race.showdown.tiedRecord}.</p>
+              <p><b>{race.showdown.leader}</b> vs {race.showdown.leaderNext} · <b>{race.showdown.chaser}</b> vs {race.showdown.chaserNext}</p>
+              <div className="dp-points-race-table"><table><thead><tr><th>Final-week result</th><th>Division outcome</th></tr></thead><tbody>
+                <tr><td>{race.showdown.leader} wins, {race.showdown.chaser} loses</td><td>{race.showdown.othersCanTieWin?"Tiebreaker may be needed":race.showdown.leader+" wins division"}</td></tr>
+                <tr><td>{race.showdown.chaser} wins, {race.showdown.leader} loses</td><td>{race.showdown.othersCanTieWin?"Tiebreaker may be needed":race.showdown.chaser+" wins division"}</td></tr>
+                <tr><td>Both win ({race.showdown.winningRecord})</td><td>{pointsDecide?"Points For":"League tiebreaker"}{race.showdown.othersCanTieWin?"; others may tie":""}</td></tr>
+                <tr><td>Both lose ({race.showdown.losingRecord})</td><td>{pointsDecide?"Points For":"League tiebreaker"}{race.showdown.othersCanTieLoss?"; other contenders may also tie":""}</td></tr>
+              </tbody></table></div>
+              <p>Winning keeps the automatic berth in reach; a loss may leave either team relying on the other result, tiebreakers or a wild card.</p>
+            </div>}
+          </section>
+        ))}
         <section className="dp-points-race" aria-label="Wild Card Points Race">
           <div className="dp-points-race-heading">
             <div>
@@ -2962,6 +3051,8 @@ export default async function Home() {
           min-width: 510px;
         }
 
+        .dp-division-scenario { margin-top:12px; padding:12px; border:1px solid var(--dp-line); border-radius:10px; background:var(--dp-soft); font-size:12px; line-height:1.5; }
+        .dp-division-scenario p { margin:8px 0; color:var(--dp-muted); }
         .dp-points-race { margin-top:16px; border:1px solid var(--dp-line); background:var(--dp-soft); padding:14px; border-radius:12px; }
         .dp-points-race-heading { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
         .dp-points-race-heading h3 { margin:3px 0 0; font-size:17px; color:var(--dp-ink); }
