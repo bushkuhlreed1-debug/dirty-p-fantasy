@@ -306,7 +306,14 @@ function buildDivisionRaces(divisions, standings, schedule, week, end, liveStand
       const losingPct=pct({...tied,losses:tied.losses+1});
       showdown={leader:names.get(leader.ownerId),chaser:names.get(chase.ownerId),leaderOpponent:opponent(leader,lg),chaserOpponent:opponent(chase,cg),tiedRecord:fmt(tied),nextWeek:last,leaderNext:opponent(leader,leader.remaining.find(g=>g.week===last)),chaserNext:opponent(chase,chase.remaining.find(g=>g.week===last)),winningRecord:fmt({...tied,wins:tied.wins+1}),losingRecord:fmt({...tied,losses:tied.losses+1}),othersCanTieWin:otherMax+1e-10>=winningPct,othersCanTieLoss:otherMax+1e-10>=losingPct};
     }
-    return [{id:d.id,name:d.name,leader:leader.ownerName.split(" ")[0],contenders,showdown}];
+    const scoringOrder=[...contenders].sort((a,b)=>b.racePoints-a.racePoints);
+    const edge=scoringOrder[0],runner=scoringOrder[1];
+    const tiebreak={name:names.get(edge.ownerId),opponent:names.get(runner.ownerId),gap:Math.round((edge.racePoints-runner.racePoints)*100)/100};
+    if(showdown){
+      const gap=Math.round((leader.racePoints-chase.racePoints)*100)/100;
+      showdown.pointEdge={name:gap>=0?showdown.leader:showdown.chaser,opponent:gap>=0?showdown.chaser:showdown.leader,gap:Math.abs(gap)};
+    }
+    return [{id:d.id,name:d.name,leader:leader.ownerName.split(" ")[0],contenders,showdown,tiebreak}];
   });
 }
 
@@ -2587,6 +2594,10 @@ export default async function Home() {
                 <tr key={t.ownerId}><td><b>{first(t.ownerName)}</b><small>{statusMap.get(t.ownerId)==="Division Leader"?"Current leader":"Still in contention"}</small><small>{t.games.map(g=>"W"+g.week+" vs "+g.opponent).join(" · ")}</small></td><td>{record(t)}</td><td>{t.best}</td><td><strong>{points(t.racePoints)}</strong><small>{t.gap===0?"Level with leader":t.gap>0?points(t.gap)+" behind leader":points(-t.gap)+" ahead of leader"}</small></td></tr>
               ))}</tbody>
             </table></div>
+            {pointsDecide && race.tiebreak && <div className="dp-division-scenario">
+              <strong>{race.tiebreak.gap===0?"Points For tiebreaker is currently tied":race.tiebreak.name+" holds the points tiebreaker"}</strong>
+              <p>{race.tiebreak.gap===0?race.tiebreak.name+" and "+race.tiebreak.opponent+" are tied in Points For.":race.tiebreak.name+" leads "+race.tiebreak.opponent+" by "+points(race.tiebreak.gap)+" points."} {liveStandings?"Live totals":"Official totals"}; the advantage can change before the regular season ends.</p>
+            </div>}
             {race.showdown && <div className="dp-division-scenario">
               <strong>Week {race.showdown.nextWeek} division showdown</strong>
               <p>If {race.showdown.leader} loses to {race.showdown.leaderOpponent} and {race.showdown.chaser} beats {race.showdown.chaserOpponent} this week, both enter the final week at {race.showdown.tiedRecord}.</p>
@@ -2594,8 +2605,8 @@ export default async function Home() {
               <div className="dp-points-race-table"><table><thead><tr><th>Final-week result</th><th>Division outcome</th></tr></thead><tbody>
                 <tr><td>{race.showdown.leader} wins, {race.showdown.chaser} loses</td><td>{race.showdown.othersCanTieWin?"Tiebreaker may be needed":race.showdown.leader+" wins division"}</td></tr>
                 <tr><td>{race.showdown.chaser} wins, {race.showdown.leader} loses</td><td>{race.showdown.othersCanTieWin?"Tiebreaker may be needed":race.showdown.chaser+" wins division"}</td></tr>
-                <tr><td>Both win ({race.showdown.winningRecord})</td><td>{pointsDecide?"Points For":"League tiebreaker"}{race.showdown.othersCanTieWin?"; others may tie":""}</td></tr>
-                <tr><td>Both lose ({race.showdown.losingRecord})</td><td>{pointsDecide?"Points For":"League tiebreaker"}{race.showdown.othersCanTieLoss?"; other contenders may also tie":""}</td></tr>
+                <tr><td>Both win ({race.showdown.winningRecord})</td><td>{pointsDecide?(race.showdown.pointEdge.gap===0?"Points For currently tied":race.showdown.pointEdge.name+" holds tiebreaker by "+points(race.showdown.pointEdge.gap)+" pts"):"League tiebreaker"}{race.showdown.othersCanTieWin?"; others may tie":""}</td></tr>
+                <tr><td>Both lose ({race.showdown.losingRecord})</td><td>{pointsDecide?(race.showdown.pointEdge.gap===0?"Points For currently tied":race.showdown.pointEdge.name+" holds tiebreaker by "+points(race.showdown.pointEdge.gap)+" pts"):"League tiebreaker"}{race.showdown.othersCanTieLoss?"; other contenders may also tie":""}</td></tr>
               </tbody></table></div>
               <p>Winning keeps the automatic berth in reach; a loss may leave either team relying on the other result, tiebreakers or a wild card.</p>
             </div>}
