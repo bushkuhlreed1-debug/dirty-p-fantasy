@@ -2735,7 +2735,7 @@ export default async function Home() {
           </summary>
           <div className="dp-playoff-pulse">
             <div className="dp-playoff-pulse-header">
-              <strong>ESPN odds vs. Dirty P live playoff odds</strong>
+              <strong>Playoff odds · before vs. live scoring</strong>
               <span>Week {displayWeek} · Regular season ends Week {playoffPulse.regularSeasonEnd}</span>
             </div>
             <div className="dp-playoff-pulse-rows">
@@ -2749,7 +2749,7 @@ export default async function Home() {
                   </div>
                   <div className="dp-playoff-pulse-comparison">
                     <span className="dp-playoff-pulse-value">
-                      <small>ESPN</small>
+                      <small>Without live results</small>
                       <b>{owner.before === null ? "—" : owner.before + "%"}</b>
                     </span>
                     <span className="dp-pulse-arrow" aria-label="compared with">→</span>
@@ -2760,12 +2760,13 @@ export default async function Home() {
                     <small className={"dp-playoff-pulse-delta " + (owner.change>0 ? "dp-pulse-up" : owner.change<0 ? "dp-pulse-down" : "")}>
                       {owner.change === null ? "—" : (owner.change > 0 ? "+" : "") + owner.change + " pp"}
                     </small>
-                    {owner.ifProjected !== null && <span className="dp-playoff-pulse-value dp-pulse-if-projected"><small>If projections hold</small><b>{owner.ifProjected}%</b></span>}
+                    {owner.ifProjected != null && <span className="dp-playoff-pulse-value dp-pulse-if-projected"><small>If projections hold</small><b>{owner.ifProjected}%</b></span>}
                   </div>
+                  <div className="dp-pulse-paths"><span>ESPN reference: {owner.espnOdds == null ? "—" : owner.espnOdds+"%"}</span>{owner.divisionOdds != null && <span>Division title: <b>{owner.divisionBaseline}% → {owner.divisionOdds}%</b>{owner.divisionIfProjected != null && <> · If projections hold: <b>{owner.divisionIfProjected}%</b></>}</span>}</div>
                 </div>
               ))}
             </div>
-            <p><strong>What does the change mean?</strong> ESPN odds are shown separately. Dirty P simulates {playoffPulse.runs.toLocaleString("en-US")} possible regular-season finishes using live projected scores, completed NFL starter games, simulated future points, league divisions and the configured seeding tiebreaker. Clinched and eliminated are conservative mathematical results based on official fantasy results and remaining outcomes; projected wins are not official. The difference in percentage points (pp) compares two independent estimates, not movement since kickoff. If projections hold assumes every remaining matchup this week ends at its current projected score, then simulates later weeks. This conditional estimate is not a clinch or elimination declaration and can change as projections change.</p>
+            <p><strong>What does the change mean?</strong> Both estimates use the same {playoffPulse.runs.toLocaleString("en-US")}-run model, with matching simulated scoring variation. Without live results uses season scoring averages for this week’s unfinished matchups; the live estimate uses current projected scores and remaining starter games. The difference measures the effect of live information, not the change since the last refresh. ESPN odds are only a separate reference. If projections hold assumes this week ends at the current projected scores. Division title odds track the automatic playoff berth separately. Future weeks use historical scoring estimates, not confirmed lineup projections. Only official results establish mathematical clinches and eliminations.</p>
           </div>
         </HomeCategory>
       )}
@@ -3754,6 +3755,8 @@ export default async function Home() {
         .dp-playoff-pulse-header strong {font-size:15px;color:var(--dp-ink);}
         .dp-playoff-pulse-header span {color:var(--dp-green);font-size:11px;}
         .dp-playoff-pulse-rows {display:grid;gap:13px;}
+        .dp-pulse-paths { grid-column:1/-1; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px 16px; font-size:11px; color:var(--dp-muted); }
+        .dp-pulse-paths b { color:var(--dp-ink); }
         .dp-pulse-if-projected { border-left:1px solid var(--dp-line); padding-left:8px; }
         .dp-playoff-pulse-row {display:grid;grid-template-columns:95px minmax(55px,1fr) minmax(210px,240px);align-items:center;gap:13px;}
         .dp-playoff-pulse-owner {display:flex;flex-direction:column;gap:4px;min-width:0;}
