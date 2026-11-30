@@ -249,6 +249,21 @@ function seriesText(series, a, b) {
 // STANDINGS
 // =====================================================
 
+function playoffPointsRace(standings, liveStandings, pulse, currentTeams) {
+  const statusByOwner=new Map((pulse?.movers||[]).map(t=>[Number(t.ownerId),t.status]));
+  const espnByOwner=new Map(currentTeams.map(t=>[Number(t.owner_id),t.espn_playoff_pct]));
+  let fallback=false;
+  const rows=standings.flatMap(t=>{
+    const modelStatus=statusByOwner.get(t.ownerId);
+    const espn=espnByOwner.get(t.ownerId);
+    if(!modelStatus)fallback=true;
+    if(modelStatus==="Eliminated"||(!modelStatus&&espn!=null&&espn!==""&&Number(espn)===0))return [];
+    return [{...t,racePoints:liveStandings?.byId.get(t.ownerId)?.pf??t.pointsFor,
+      raceStatus:modelStatus==="Clinched"?"Clinched":modelStatus?"In contention":espn!=null&&espn!==""&&Number(espn)===1?"ESPN 100%":espn==null||espn===""?"Status unavailable":"In contention (ESPN)"}];
+  }).sort((a,b)=>b.racePoints-a.racePoints||a.ownerName.localeCompare(b.ownerName));
+  return {rows,fallback};
+}
+
 function buildLiveStandings(standings, schedule, week, liveScores, nflGames, count, rule, seasonEnd) {
   const number=v=>v==null||v===""||!Number.isFinite(Number(v))?null:Number(v);
   if(Number(week)>Number(seasonEnd||Infinity)||!liveScores?.size)return null;
@@ -1977,8 +1992,12 @@ export default async function Home() {
   const featuredMoment = weekMoments.length
     ? weekMoments[chicagoDay % weekMoments.length] : null;
   const recordWatches = live ? buildRecordWatches(league, displayWeek, liveScores) : [];
-  const playoffPulse = live ? buildPlayoffPulse(league, displayWeek, liveScores, live, nflGames) : null;
+  const playoffOutlook = buildPlayoffPulse(league, week, displayWeek === week ? liveScores : new Map(), true, displayWeek === week ? nflGames : {});
+  const playoffPulse = live && displayWeek === week ? playoffOutlook : null;
   const liveStandings = live && displayWeek === week ? buildLiveStandings(standings, regularGames, displayWeek, liveScores, nflGames, n(playoffTeamCount) || PLAYOFF_TEAMS, league.playoffSeedingRule, league.regularSeasonMatchupCount) : null;
+  const pointsRace = playoffPointsRace(standings, liveStandings, playoffOutlook, currentTeams);
+  const pointsRaceRule = String(league.playoffSeedingRule || "").toUpperCase();
+  const pointsDecide = /TOTAL_POINTS|POINTS_FOR|POINTS_SCORED/.test(pointsRaceRule) && !/AGAINST/.test(pointsRaceRule);
 
   // The previous week's recap stays up through Wednesday in
   // the league's Central time zone, then disappears on Thursday.
@@ -2488,6 +2507,36 @@ export default async function Home() {
           )}
         </div>
 
+        <section className="dp-points-race" aria-label="Playoff Points Race">
+          <div className="dp-points-race-heading">
+            <div>
+              <p className="eyebrow">PLAYOFF TIEBREAKER</p>
+              <h3>Playoff Points Race</h3>
+            </div>
+            <span>{pointsRace.rows.length} {pointsRace.rows.length === 1 ? "team" : "teams"} · {liveStandings ? "LIVE" : "ESPN totals"}</span>
+          </div>
+          <p className="dp-points-race-note">
+            Points For comes into play if teams finish with the same record{pointsDecide ? ". The team with more total fantasy points holds the scoring tiebreaker." : " and points scored is the deciding tiebreaker."} Only teams still in the playoff picture are shown, including clinched teams.
+          </p>
+          {pointsRace.rows.length > 0 ? (
+            <div className="dp-points-race-table">
+              <table>
+                <thead><tr><th>Rank</th><th>Owner</th><th>Record</th><th>{liveStandings ? "Live PF" : "Points For"}</th></tr></thead>
+                <tbody>
+                  {pointsRace.rows.map((t,i)=>(
+                    <tr key={t.ownerId}>
+                      <td>{1+pointsRace.rows.filter(other=>other.racePoints>t.racePoints).length}</td>
+                      <td><b>{t.ownerName}</b><small>{t.raceStatus}</small></td>
+                      <td>{record(t)}</td>
+                      <td><strong>{points(t.racePoints)}</strong></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : <p className="dp-points-race-note">No remaining teams available.</p>}
+          {pointsRace.fallback && <p className="dp-points-race-note">When mathematical status is unavailable, ESPN's published odds are used to identify remaining teams.</p>}
+        </section>
         {liveStandings?.comparisons.length > 0 && (
           <div className="dp-live-standing-gaps">
             <strong>Live playoff cutline · points-for race</strong>
@@ -2908,6 +2957,18 @@ export default async function Home() {
           min-width: 510px;
         }
 
+        .dp-points-race { margin-top:16px; border:1px solid var(--dp-line); background:var(--dp-soft); padding:14px; border-radius:12px; }
+        .dp-points-race-heading { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+        .dp-points-race-heading h3 { margin:3px 0 0; font-size:17px; color:var(--dp-ink); }
+        .dp-points-race-heading > span { font-size:11px; font-weight:800; color:var(--dp-muted); }
+        .dp-points-race-note { font-size:12px; line-height:1.5; color:var(--dp-muted); margin:9px 0; }
+        .dp-points-race-table { overflow-x:auto; }
+        .dp-points-race-table table { width:100%; border-collapse:collapse; text-align:left; font-size:12px; font-variant-numeric:tabular-nums; }
+        .dp-points-race-table th, .dp-points-race-table td { padding:9px 5px; border-bottom:1px solid var(--dp-line); }
+        .dp-points-race-table th { font-size:10px; color:var(--dp-muted); white-space:nowrap; }
+        .dp-points-race-table td:last-child, .dp-points-race-table th:last-child { text-align:right; white-space:nowrap; }
+        .dp-points-race-table td small { display:block; color:var(--dp-muted); margin-top:3px; font-size:10px; }
+        .dp-points-race-table tr:last-child td { border-bottom:0; }
         .dp-live-standing-sub { display:block; margin-top:4px; font-size:10px; color:var(--dp-muted); white-space:nowrap; }
         .dp-live-standing-gaps { margin-top:12px; border:1px solid var(--dp-line); background:var(--dp-soft); padding:12px; border-radius:10px; display:grid; gap:8px; font-size:12px; }
         .dp-live-standing-gaps small { display:block; color:var(--dp-muted); margin-top:4px; }
