@@ -2520,7 +2520,7 @@ export default async function Home() {
             <span>{pointsRace.rows.length} {pointsRace.rows.length === 1 ? "team" : "teams"} · {liveStandings ? "LIVE" : "ESPN totals"}</span>
           </div>
           <p className="dp-points-race-note">
-            Points For comes into play if teams finish with the same record{pointsDecide ? ". The team with more total fantasy points holds the scoring tiebreaker." : " and points scored is the deciding tiebreaker."} Only teams still competing for a playoff berth are shown. Clinched and eliminated teams are excluded.
+            Points For comes into play if teams finish with the same record{pointsDecide ? ". The team with more total fantasy points holds the scoring tiebreaker." : " and points scored is the deciding tiebreaker."} Includes teams fighting for a division title or a wild-card berth, including teams currently outside the playoff field. Clinched and eliminated teams are excluded.
           </p>
           {pointsRace.rows.length > 0 ? (
             <div className="dp-points-race-table">
@@ -2530,7 +2530,7 @@ export default async function Home() {
                   {pointsRace.rows.map((t,i)=>(
                     <tr key={t.ownerId}>
                       <td>{1+pointsRace.rows.filter(other=>other.racePoints>t.racePoints).length}</td>
-                      <td><b>{t.ownerName}</b><small>{t.raceStatus}</small></td>
+                      <td><b>{t.ownerName}</b><small>{statusMap.get(t.ownerId) === "Division Leader" ? "Division leader" : statusMap.get(t.ownerId) === "Wild Card" ? "Current wild card" : statusMap.get(t.ownerId) === "Playoff Position" ? "Current playoff spot" : "Chasing a playoff spot"}</small></td>
                       <td>{record(t)}</td>
                       <td><strong>{points(t.racePoints)}</strong></td>
                     </tr>
