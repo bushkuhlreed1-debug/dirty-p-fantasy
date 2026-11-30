@@ -2596,11 +2596,11 @@ export default async function Home() {
         </div>
 
         {divisionRaces.map(race=>(
-          <section key={race.id} className="dp-points-race" aria-label={race.name+" Division Title Race"}>
-            <div className="dp-points-race-heading">
+          <HomeCategory key={race.id} category={"division-title-race-"+race.id} className="dp-points-race dp-race-disclosure">
+            <summary className="dp-points-race-heading dp-race-toggle">
               <div><p className="eyebrow">AUTOMATIC PLAYOFF BERTH</p><h3>Division Title Race</h3></div>
               <span>{race.name} · {liveStandings ? "LIVE" : "ESPN totals"}</span>
-            </div>
+            </summary>
             <p className="dp-points-race-note">The division winner automatically qualifies for the playoffs. Only divisions still up for grabs and teams that can still tie or finish with the best record are shown. {pointsDecide ? "Points For decides tied final records." : "Tied records are subject to the league tiebreaker."}</p>
             <div className="dp-points-race-table"><table>
               <thead><tr><th>Owner</th><th>Record</th><th>Best finish</th><th>{liveStandings?"Live PF":"PF"}</th></tr></thead>
@@ -2624,16 +2624,16 @@ export default async function Home() {
               </tbody></table></div>
               <p>Winning keeps the automatic berth in reach; a loss may leave either team relying on the other result, tiebreakers or a wild card.</p>
             </div>}
-          </section>
+          </HomeCategory>
         ))}
-        <section className="dp-points-race" aria-label="Wild Card Points Race">
-          <div className="dp-points-race-heading">
+        <HomeCategory category="wild-card-race" className="dp-points-race dp-race-disclosure">
+          <summary className="dp-points-race-heading dp-race-toggle">
             <div>
               <p className="eyebrow">RECORD FIRST · POINTS FOR TIEBREAKER</p>
-              <h3>Wild Card Points Race</h3>
+              <h3>Wild Card Race</h3>
             </div>
             <span>{pointsRace.rows.length} {pointsRace.rows.length === 1 ? "team" : "teams"} · {liveStandings ? "LIVE" : "ESPN totals"}</span>
-          </div>
+          </summary>
           <p className="dp-points-race-note">
             Ranked by official win-loss record first, then live Points For when records are tied. {pointsDecide ? "Points For comes into play if teams finish with the same record." : "Final seeding follows the configured league tiebreaker."} Includes current wild cards (even if they have clinched) and eligible teams chasing a wild-card berth. Current division leaders and eliminated teams are excluded. Clinched teams are marked separately.
           </p>
@@ -2655,7 +2655,7 @@ export default async function Home() {
             </div>
           ) : <p className="dp-points-race-note">No teams remaining in the wild-card race.</p>}
           {pointsRace.fallback && <p className="dp-points-race-note">ESPN's published odds may be used when identifying contenders; 0% and 100% are not mathematical proof.</p>}
-        </section>
+        </HomeCategory>
         {liveStandings?.comparisons.length > 0 && (
           <div className="dp-live-standing-gaps">
             <strong>Live playoff cutline · points-for race</strong>
@@ -3082,6 +3082,10 @@ export default async function Home() {
         .dp-division-scenario { margin-top:12px; padding:12px; border:1px solid var(--dp-line); border-radius:10px; background:var(--dp-soft); font-size:12px; line-height:1.5; }
         .dp-division-scenario p { margin:8px 0; color:var(--dp-muted); }
         .dp-points-race { margin-top:16px; border:1px solid var(--dp-line); background:var(--dp-soft); padding:14px; border-radius:12px; }
+        .dp-race-disclosure > .dp-race-toggle { cursor:pointer; list-style:none; position:relative; padding-right:24px; }
+        .dp-race-disclosure > .dp-race-toggle::-webkit-details-marker { display:none; }
+        .dp-race-disclosure > .dp-race-toggle::after { content:'▸'; position:absolute; right:2px; top:50%; transform:translateY(-50%); color:var(--dp-muted); font-size:18px; }
+        .dp-race-disclosure[open] > .dp-race-toggle::after { content:'▾'; }
         .dp-points-race-heading { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
         .dp-points-race-heading h3 { margin:3px 0 0; font-size:17px; color:var(--dp-ink); }
         .dp-points-race-heading > span { font-size:11px; font-weight:800; color:var(--dp-muted); }
