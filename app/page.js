@@ -249,6 +249,92 @@ function seriesText(series, a, b) {
 // STANDINGS
 // =====================================================
 
+function buildLiveStandings(standings, schedule, week, liveScores, nflGames, count, rule, seasonEnd) {
+  const number=v=>v==null||v===""||!Number.isFinite(Number(v))?null:Number(v);
+  if(Number(week)>Number(seasonEnd||Infinity)||!liveScores?.size)return null;
+  const final=g=>g.completed===true||g.is_final===true||["HOME","AWAY","TIE"].includes(String(g.winner||"").toUpperCase());
+  const rows=standings.map(t=>({...t,pf:0,pa:0,played:0,officialWins:0,officialLosses:0,officialTies:0,projectedWins:t.wins,projectedLosses:t.losses,projectedTies:t.ties,projectedPF:0,projectedPA:0}));
+  const byId=new Map(rows.map(t=>[t.ownerId,t]));
+  const head=new Map();
+  const div=new Map(rows.map(t=>[t.ownerId,{w:0,g:0}]));
+  function result(h,a,win){
+    const key=[h.ownerId,a.ownerId].sort((x,y)=>x-y).join(":");
+    const entry=head.get(key)||{games:0,wins:new Map()};
+    entry.games++;
+    for(const t of [h,a])entry.wins.set(t.ownerId,(entry.wins.get(t.ownerId)||0)+(win===null?.5:Number(win===t.ownerId)));
+    head.set(key,entry);
+    if(h.divisionId!=null&&h.divisionId!==""&&String(h.divisionId)===String(a.divisionId)){
+      for(const t of [h,a]){const d=div.get(t.ownerId);d.g++;d.w+=win===null?.5:Number(win===t.ownerId);}
+    }
+  }
+  const games=[...new Map(schedule.filter(g=>!g.is_playoff&&!g.is_consolation&&Number(g.matchup_period)<=Number(week))
+    .map(g=>[[g.matchup_period,...[Number(g.home_owner_id),Number(g.away_owner_id)].sort((a,b)=>a-b)].join(":"),g])).values()];
+  const pending=[];
+  for(const g of games){
+    const h=byId.get(Number(g.home_owner_id)),a=byId.get(Number(g.away_owner_id));
+    if(!h||!a)return null;
+    if(!final(g)){if(Number(g.matchup_period)!==Number(week))return null;pending.push({h,a});continue;}
+    const hs=number(g.home_score),as=number(g.away_score);
+    if(hs===null||as===null)return null;
+    h.pf+=hs;h.pa+=as;a.pf+=as;a.pa+=hs;h.played++;a.played++;
+    const winner=String(g.winner||"").toUpperCase();
+    const win=winner==="HOME"?h.ownerId:winner==="AWAY"?a.ownerId:winner==="TIE"?null:hs>as?h.ownerId:as>hs?a.ownerId:null;
+    for(const t of [h,a]){if(win===null)t.officialTies++;else if(win===t.ownerId)t.officialWins++;else t.officialLosses++;}
+    result(h,a,win);
+  }
+  if(!rows.every(t=>t.officialWins===t.wins&&t.officialLosses===t.losses&&t.officialTies===t.ties))return null;
+  if(!pending.length)return null;
+  for(const t of rows){t.projectedPF=t.pf;t.projectedPA=t.pa;}
+  let projectionAvailable=true;
+  const active=new Set();
+  function score(t){
+    const s=liveScores.get(t.espnTeamId);
+    const actual=number(s?.currentPoints);
+    const starters=s?.startingLineup||s?.starters||[];
+    const locked=starters.length>0&&starters.every(p=>nflGames[String(p.nflTeam||"").toUpperCase()]?.state==="post");
+    return {actual,projection:locked?actual:number(s?.liveProjectedPoints)};
+  }
+  for(const {h,a} of pending){
+    if(active.has(h.ownerId)||active.has(a.ownerId))return null;
+    active.add(h.ownerId);active.add(a.ownerId);
+    const hs=score(h),as=score(a);
+    if(hs.actual===null||as.actual===null)return null;
+    h.pf+=hs.actual;h.pa+=as.actual;a.pf+=as.actual;a.pa+=hs.actual;
+    if(hs.projection===null||as.projection===null){projectionAvailable=false;continue;}
+    h.projectedPF+=hs.projection;h.projectedPA+=as.projection;a.projectedPF+=as.projection;a.projectedPA+=hs.projection;
+    const win=hs.projection>as.projection?h.ownerId:as.projection>hs.projection?a.ownerId:null;
+    for(const t of [h,a]){if(win===null)t.projectedTies++;else if(win===t.ownerId)t.projectedWins++;else t.projectedLosses++;}
+    result(h,a,win);
+  }
+  const rate=t=>(t.projectedWins+t.projectedTies/2)/Math.max(1,t.projectedWins+t.projectedLosses+t.projectedTies);
+  const seeding=String(rule||"").toUpperCase();
+  function rank(pool){
+    const list=[...pool].sort((a,b)=>rate(b)-rate(a));
+    const out=[];
+    for(let i=0;i<list.length;){
+      let j=i+1;while(j<list.length&&Math.abs(rate(list[j])-rate(list[i]))<1e-10)j++;
+      const tied=list.slice(i,j);
+      const mini=tied.map(a=>tied.reduce((acc,b)=>{const x=head.get([a.ownerId,b.ownerId].sort((x,y)=>x-y).join(":"));return {g:acc.g+(x?.games||0),w:acc.w+(x?.wins.get(a.ownerId)||0)};},{g:0,w:0}));
+      const h2h=/H2H|HEAD.TO.HEAD/.test(seeding)&&mini[0].g>0&&mini.every(x=>x.g===mini[0].g);
+      const hw=new Map(tied.map((t,k)=>[t.ownerId,mini[k].w]));
+      const dr=t=>{const d=div.get(t.ownerId);return d.g?d.w/d.g:0;};
+      tied.sort((a,b)=>(h2h?hw.get(b.ownerId)-hw.get(a.ownerId):0)||(/INTRA|DIVISION/.test(seeding)?dr(b)-dr(a):0)||(/POINTS_AGAINST|AGAINST/.test(seeding)?b.projectedPA-a.projectedPA:b.projectedPF-a.projectedPF)||a.ownerId-b.ownerId);
+      out.push(...tied);i=j;
+    }
+    return out;
+  }
+  const groups=new Map();
+  for(const t of rows){if(t.divisionId==null||t.divisionId==="")continue;const k=String(t.divisionId);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(t);}
+  const leaders=groups.size===2&&[...groups.values()].flat().length===rows.length?rank([...groups.values()].map(g=>rank(g)[0])):[];
+  const leaderIds=new Set(leaders.map(t=>t.ownerId));
+  const projected=[...leaders,...rank(rows.filter(t=>!leaderIds.has(t.ownerId)))];
+  if(projectionAvailable)projected.forEach((t,i)=>{t.projectedSeed=i+1;t.projectedStatus=i>=count?"Outside":leaderIds.has(t.ownerId)?"Division Leader":"Wild Card";});
+  const cutoff=projectionAvailable?projected[count-1]:null;
+  const rivals=cutoff?projected.filter((t,i)=>i>=Math.max(0,leaders.length)&&t.ownerId!==cutoff.ownerId&&Math.abs(rate(t)-rate(cutoff))<1e-10):[];
+  const comparisons=rivals.map(t=>({a:cutoff.ownerName,b:t.ownerName,gap:Math.round((cutoff.pf-t.pf)*100)/100,projectedGap:Math.round((cutoff.projectedPF-t.projectedPF)*100)/100}));
+  return {byId,projectionAvailable,comparisons};
+}
+
 function buildStandings(teams, results, owners) {
   const ownerNames = new Map(
     owners.map(owner => [
@@ -1892,6 +1978,7 @@ export default async function Home() {
     ? weekMoments[chicagoDay % weekMoments.length] : null;
   const recordWatches = live ? buildRecordWatches(league, displayWeek, liveScores) : [];
   const playoffPulse = live ? buildPlayoffPulse(league, displayWeek, liveScores, live, nflGames) : null;
+  const liveStandings = live && displayWeek === week ? buildLiveStandings(standings, regularGames, displayWeek, liveScores, nflGames, n(playoffTeamCount) || PLAYOFF_TEAMS, league.playoffSeedingRule, league.regularSeasonMatchupCount) : null;
 
   // The previous week's recap stays up through Wednesday in
   // the league's Central time zone, then disappears on Thursday.
@@ -2249,7 +2336,7 @@ export default async function Home() {
           </div>
 
           <span>
-            {standings.length} Owners
+            {standings.length} Owners{liveStandings ? " · LIVE POINTS" : ""}
           </span>
         </summary>
 
@@ -2295,7 +2382,8 @@ export default async function Home() {
                         <th>Seed</th>
                         <th>Owner / Team</th>
                         <th>W-L</th>
-                        <th>PF</th>
+                        <th>{liveStandings ? "LIVE PF" : "PF"}</th>
+                        <th>{liveStandings ? "LIVE PA" : "PA"}</th>
                         <th>Playoff Spot</th>
                       </tr>
                     </thead>
@@ -2303,6 +2391,7 @@ export default async function Home() {
                     <tbody>
                       {division.teams.map(
                         team => {
+                          const liveTeam = liveStandings?.byId.get(team.ownerId);
                           const status =
                             statusMap.get(
                               team.ownerId
@@ -2336,6 +2425,7 @@ export default async function Home() {
                                 #
                                 {team.seed ||
                                   "—"}
+                                {liveTeam?.projectedSeed && <small className="dp-live-standing-sub">Proj. #{liveTeam.projectedSeed}</small>}
                               </td>
 
                               <td>
@@ -2360,9 +2450,10 @@ export default async function Home() {
                               </td>
 
                               <td>
-                                {points(
-                                  team.pointsFor
-                                )}
+                                {points(liveTeam?.pf ?? team.pointsFor)}
+                              </td>
+                              <td>
+                                {points(liveTeam?.pa ?? team.pointsAgainst)}
                               </td>
 
                               <td>
@@ -2383,6 +2474,7 @@ export default async function Home() {
                                     ? "PLAYOFF"
                                     : "—"}
                                 </span>
+                                {liveTeam?.projectedStatus && <small className="dp-live-standing-sub">Proj. {liveTeam.projectedStatus === "Outside" ? "OUT" : liveTeam.projectedStatus === "Division Leader" ? "DIV" : "WC"}</small>}
                               </td>
                             </tr>
                           );
@@ -2396,9 +2488,18 @@ export default async function Home() {
           )}
         </div>
 
+        {liveStandings?.comparisons.length > 0 && (
+          <div className="dp-live-standing-gaps">
+            <strong>Live playoff cutline · points-for race</strong>
+            {liveStandings.comparisons.map(c => (
+              <div key={c.b}><b>{first(c.a)} {c.gap === 0 ? "tied with" : c.gap > 0 ? "leads" : "trails"} {first(c.b)}{c.gap === 0 ? "" : " by " + points(Math.abs(c.gap)) + " pts"}</b>
+              <small>Projected scoring gap: {c.projectedGap === 0 ? "tied" : (c.projectedGap > 0 ? "+" : "−") + points(Math.abs(c.projectedGap)) + " pts"} · tied projected records; points edge may not decide every tiebreak.</small></div>
+            ))}
+          </div>
+        )}
         <div className="dp-standings-bottom">
           <p className="dp-standings-note">
-            {hasTwoDivisions
+            {liveStandings ? "PF and PA include actual live scores only. W-L and seed are official; projected seeds and playoff spots assume this week’s projected scores hold. Updates with the live scoreboard." : hasTwoDivisions
               ? "Each division leader and the highest-ranked remaining wild cards currently occupy playoff spots. These are not clinched berths."
               : "Current playoff positions are based on ESPN seeding. These are not clinched berths."}
           </p>
@@ -2804,8 +2905,12 @@ export default async function Home() {
         }
 
         .dp-division-card .dp-standings-table {
-          min-width: 460px;
+          min-width: 510px;
         }
+
+        .dp-live-standing-sub { display:block; margin-top:4px; font-size:10px; color:var(--dp-muted); white-space:nowrap; }
+        .dp-live-standing-gaps { margin-top:12px; border:1px solid var(--dp-line); background:var(--dp-soft); padding:12px; border-radius:10px; display:grid; gap:8px; font-size:12px; }
+        .dp-live-standing-gaps small { display:block; color:var(--dp-muted); margin-top:4px; }
 
         .dp-division-card .dp-standings-table th,
         .dp-division-card .dp-standings-table td {
