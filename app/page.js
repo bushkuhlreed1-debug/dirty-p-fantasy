@@ -249,11 +249,12 @@ function seriesText(series, a, b) {
 // STANDINGS
 // =====================================================
 
-function playoffPointsRace(standings, liveStandings, pulse, currentTeams) {
+function playoffPointsRace(standings, liveStandings, pulse, currentTeams, statusMap) {
   const statusByOwner=new Map((pulse?.movers||[]).map(t=>[Number(t.ownerId),t.status]));
   const espnByOwner=new Map(currentTeams.map(t=>[Number(t.owner_id),t.espn_playoff_pct]));
   let fallback=false;
   const rows=standings.flatMap(t=>{
+    if(statusMap.get(t.ownerId)==="Division Leader")return [];
     const modelStatus=statusByOwner.get(t.ownerId);
     const espn=espnByOwner.get(t.ownerId);
     const hasEspn=espn!=null&&espn!==""&&Number.isFinite(Number(espn));
@@ -1999,7 +2000,7 @@ export default async function Home() {
   const playoffOutlook = buildPlayoffPulse(league, week, displayWeek === week ? liveScores : new Map(), true, displayWeek === week ? nflGames : {});
   const playoffPulse = live && displayWeek === week ? playoffOutlook : null;
   const liveStandings = live && displayWeek === week ? buildLiveStandings(standings, regularGames, displayWeek, liveScores, nflGames, n(playoffTeamCount) || PLAYOFF_TEAMS, league.playoffSeedingRule, league.regularSeasonMatchupCount) : null;
-  const pointsRace = playoffPointsRace(standings, liveStandings, playoffOutlook, currentTeams);
+  const pointsRace = playoffPointsRace(standings, liveStandings, playoffOutlook, currentTeams, statusMap);
   const pointsRaceRule = String(league.playoffSeedingRule || "").toUpperCase();
   const pointsDecide = /TOTAL_POINTS|POINTS_FOR|POINTS_SCORED/.test(pointsRaceRule) && !/AGAINST/.test(pointsRaceRule);
 
@@ -2511,16 +2512,16 @@ export default async function Home() {
           )}
         </div>
 
-        <section className="dp-points-race" aria-label="Playoff Points Race">
+        <section className="dp-points-race" aria-label="Wild Card Points Race">
           <div className="dp-points-race-heading">
             <div>
               <p className="eyebrow">PLAYOFF TIEBREAKER</p>
-              <h3>Playoff Points Race</h3>
+              <h3>Wild Card Points Race</h3>
             </div>
             <span>{pointsRace.rows.length} {pointsRace.rows.length === 1 ? "team" : "teams"} · {liveStandings ? "LIVE" : "ESPN totals"}</span>
           </div>
           <p className="dp-points-race-note">
-            Points For comes into play if teams finish with the same record{pointsDecide ? ". The team with more total fantasy points holds the scoring tiebreaker." : " and points scored is the deciding tiebreaker."} Includes teams fighting for a division title or a wild-card berth, including teams currently outside the playoff field. Clinched and eliminated teams are excluded.
+            Points For comes into play if teams finish with the same record{pointsDecide ? ". The team with more total fantasy points holds the scoring tiebreaker." : " and points scored is the deciding tiebreaker."} Includes current wild cards and eligible teams chasing a wild-card berth. Current division leaders, clinched teams and eliminated teams are excluded.
           </p>
           {pointsRace.rows.length > 0 ? (
             <div className="dp-points-race-table">
@@ -2530,7 +2531,7 @@ export default async function Home() {
                   {pointsRace.rows.map((t,i)=>(
                     <tr key={t.ownerId}>
                       <td>{1+pointsRace.rows.filter(other=>other.racePoints>t.racePoints).length}</td>
-                      <td><b>{t.ownerName}</b><small>{statusMap.get(t.ownerId) === "Division Leader" ? "Division leader" : statusMap.get(t.ownerId) === "Wild Card" ? "Current wild card" : statusMap.get(t.ownerId) === "Playoff Position" ? "Current playoff spot" : "Chasing a playoff spot"}</small></td>
+                      <td><b>{t.ownerName}</b><small>{statusMap.get(t.ownerId) === "Wild Card" ? "Current wild card" : statusMap.get(t.ownerId) === "Playoff Position" ? "Current playoff spot" : "Chasing a wild card"}</small></td>
                       <td>{record(t)}</td>
                       <td><strong>{points(t.racePoints)}</strong></td>
                     </tr>
@@ -2538,7 +2539,7 @@ export default async function Home() {
                 </tbody>
               </table>
             </div>
-          ) : <p className="dp-points-race-note">No teams remaining in the playoff race.</p>}
+          ) : <p className="dp-points-race-note">No teams remaining in the wild-card race.</p>}
           {pointsRace.fallback && <p className="dp-points-race-note">This race also excludes teams with ESPN's published odds of exactly 0% or 100%; those odds are not mathematical proof.</p>}
         </section>
         {liveStandings?.comparisons.length > 0 && (
