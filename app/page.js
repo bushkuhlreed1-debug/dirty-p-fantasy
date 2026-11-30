@@ -1891,7 +1891,7 @@ export default async function Home() {
   const featuredMoment = weekMoments.length
     ? weekMoments[chicagoDay % weekMoments.length] : null;
   const recordWatches = live ? buildRecordWatches(league, displayWeek, liveScores) : [];
-  const playoffPulse = live ? buildPlayoffPulse(league, displayWeek, liveScores, live) : null;
+  const playoffPulse = live ? buildPlayoffPulse(league, displayWeek, liveScores, live, nflGames) : null;
 
   // The previous week's recap stays up through Wednesday in
   // the league's Central time zone, then disappears on Thursday.
@@ -2474,22 +2474,22 @@ export default async function Home() {
           </summary>
           <div className="dp-playoff-pulse">
             <div className="dp-playoff-pulse-header">
-              <strong>ESPN odds vs. live matchup estimate</strong>
-              <span>Week {displayWeek} · Percentage points, not fantasy points</span>
+              <strong>ESPN odds vs. Dirty P live playoff odds</strong>
+              <span>Week {displayWeek} · Regular season ends Week {playoffPulse.regularSeasonEnd}</span>
             </div>
             <div className="dp-playoff-pulse-rows">
               {playoffPulse.movers.map(owner => (
                 <div className="dp-playoff-pulse-row" key={owner.ownerId}>
                   <div className="dp-playoff-pulse-owner">
-                    <strong>{first(owner.name)}</strong><small>Seed #{owner.seed}</small>
+                    <strong>{first(owner.name)}</strong><small>Seed #{owner.seed || '—'} · {owner.status}</small>
                   </div>
                   <div className="dp-playoff-pulse-track" aria-hidden="true">
                     <span style={{width: owner.after + "%"}}/>
                   </div>
                   <div className="dp-playoff-pulse-comparison">
                     <span className="dp-playoff-pulse-value">
-                      <small>{owner.baselineSource === "ESPN published" ? "ESPN" : "Model base"}</small>
-                      <b>{owner.before}%</b>
+                      <small>ESPN</small>
+                      <b>{owner.before === null ? "—" : owner.before + "%"}</b>
                     </span>
                     <span className="dp-pulse-arrow" aria-label="compared with">→</span>
                     <span className="dp-playoff-pulse-value">
@@ -2497,13 +2497,13 @@ export default async function Home() {
                       <strong>{owner.after}%</strong>
                     </span>
                     <small className={"dp-playoff-pulse-delta " + (owner.change>0 ? "dp-pulse-up" : owner.change<0 ? "dp-pulse-down" : "")}>
-                      {owner.change>0 ? "+" : ""}{owner.change} pp
+                      {owner.change === null ? "—" : (owner.change > 0 ? "+" : "") + owner.change + " pp"}
                     </small>
                   </div>
                 </div>
               ))}
             </div>
-            <p><strong>What does the change mean?</strong> The left percentage is ESPN’s published playoff probability when available. The right percentage is Dirty P’s alternative estimate using live projected matchup scores, calibrated to that ESPN benchmark. “pp” means percentage points: for example, 68% → 70% is +2 pp, not two fantasy points. This is a comparison of two estimates, not a measured increase since kickoff or an official clinching scenario.</p>
+            <p><strong>What does the change mean?</strong> ESPN odds are shown separately. Dirty P simulates {playoffPulse.runs.toLocaleString("en-US")} possible regular-season finishes using live projected scores, completed NFL starter games, simulated future points, league divisions and the configured seeding tiebreaker. Clinched and eliminated are conservative mathematical results based on official fantasy results and remaining outcomes; projected wins are not official. The difference in percentage points (pp) compares two independent estimates, not movement since kickoff.</p>
           </div>
         </HomeCategory>
       )}
