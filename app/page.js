@@ -2778,7 +2778,7 @@ export default async function Home() {
                     </small>
                     {owner.ifProjected != null && <span className="dp-playoff-pulse-value dp-pulse-if-projected"><small>If projections hold</small><b>{owner.ifProjected}%</b></span>}
                   </div>
-                  <div className="dp-pulse-paths"><span>ESPN reference: {owner.espnOdds == null ? "—" : owner.espnOdds+"%"}</span>{owner.divisionOdds != null && <span>Division title: <b>{owner.divisionBaseline}% → {owner.divisionOdds}%</b>{owner.divisionIfProjected != null && <> · If projections hold: <b>{owner.divisionIfProjected}%</b></>}</span>}</div>
+                  <div className="dp-pulse-paths"><span>ESPN reference: {owner.espnOdds == null ? "—" : owner.espnOdds+"%"}</span>{owner.divisionOdds != null && divisionRaces.some(race => race.contenders.some(contender => Number(contender.ownerId) === Number(owner.ownerId))) && <span>Division title: <b>{owner.divisionBaseline}% → {owner.divisionOdds}%</b>{owner.divisionIfProjected != null && <> · If projections hold: <b>{owner.divisionIfProjected}%</b></>}</span>}</div>
                 </div>
               ))}
             </div>
