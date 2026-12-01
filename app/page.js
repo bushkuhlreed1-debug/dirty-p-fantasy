@@ -1986,16 +1986,23 @@ export default async function Home() {
       )
     : null;
 
-  const matchupState = await readWeeklyMatchupState(season, recapWeek, completedByWeek.get(recapWeek));
-  const weeklyImpact = buildWeeklyImpact(
-    standings,
-    completedByWeek,
-    recapWeek,
-    n(playoffTeamCount) || PLAYOFF_TEAMS,
-    regularGames,
-    matchupState,
-    season
-  );
+  // Only show the impact for the current ESPN matchup week.
+  // Keep the previous week's recap separate, without querying its impact state.
+  const showWeeklyImpact = recapWeek === week;
+  const matchupState = showWeeklyImpact
+    ? await readWeeklyMatchupState(season, recapWeek, completedByWeek.get(recapWeek))
+    : null;
+  const weeklyImpact = showWeeklyImpact
+    ? buildWeeklyImpact(
+        standings,
+        completedByWeek,
+        recapWeek,
+        n(playoffTeamCount) || PLAYOFF_TEAMS,
+        regularGames,
+        matchupState,
+        season
+      )
+    : null;
 
   // ==================================================
   // MATCHUP INTEL + LIVE SCORING
