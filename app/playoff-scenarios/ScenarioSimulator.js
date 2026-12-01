@@ -791,7 +791,8 @@ export default function ScenarioSimulator({
                   t.ownerId
                 );
               const espn = t.espnPlayoffPct;
-              const displayed = espn == null ? s.odds : espn;
+              const status = baseline.exact && s.clinch === baseline.iterations ? "Clinched" : baseline.exact && s.possible === 0 ? "Eliminated" : "In contention";
+              const displayed = status === "Clinched" ? 1 : status === "Eliminated" ? 0 : espn == null ? s.odds : espn;
 
               return (
                 <div
@@ -816,7 +817,7 @@ export default function ScenarioSimulator({
                       }}
                     />
                   </div>
-                   <small>{espn != null ? "ESPN standings playoff probability" : "Simulator estimate — ESPN projection unavailable"}</small>
+                   <small style={{color:status==="Clinched"?"#55c993":status==="Eliminated"?"#e47d83":undefined}}>{status} · {status==="In contention" ? (espn != null ? "ESPN probability" : "Simulator estimate") : "Mathematical result under league rules"}</small>
                 </div>
               );
             })}
