@@ -3,25 +3,29 @@
 import { useEffect, useState } from "react";
 
 export default function PayoutStatus({ season, week, ownerId }) {
-  const key = `dirty-p:payout:${season}:${week}:${ownerId}`;
+  const key = `dirty-p:payout:${season}:${week}`;
+  const legacyKey = `${key}:${ownerId}`;
   const [entry, setEntry] = useState(null);
-  const paid = entry?.key === key && entry.paid;
   const [error, setError] = useState(false);
+  const ready = entry?.key === key;
+  const paid = ready && entry.paid;
 
   useEffect(() => {
     try {
-      setEntry({ key, paid: localStorage.getItem(key) === "paid" });
+      const saved = localStorage.getItem(key);
+      const paid = saved === "paid" || (saved === null && localStorage.getItem(legacyKey) === "paid");
+      if (paid) localStorage.setItem(key, "paid");
+      setEntry({ key, paid });
       setError(false);
     } catch {
       setError(true);
     }
-  }, [key]);
+  }, [key, legacyKey]);
 
-  function toggle() {
+  function markPaid() {
     try {
-      if (paid) localStorage.removeItem(key);
-      else localStorage.setItem(key, "paid");
-      setEntry({ key, paid: !paid });
+      localStorage.setItem(key, "paid");
+      setEntry({ key, paid: true });
       setError(false);
     } catch {
       setError(true);
@@ -30,9 +34,9 @@ export default function PayoutStatus({ season, week, ownerId }) {
 
   return (
     <>
-      <button type="button" className="weekly-payout-status" aria-pressed={paid}
-        aria-label={`Week ${week} payout marked paid`} onClick={toggle} disabled={entry?.key !== key}>
-        {paid ? "Paid" : "Unpaid"}
+      <button type="button" className="weekly-payout-status" aria-pressed={Boolean(paid)}
+        aria-label={paid ? `Week ${week} payout paid` : `Mark Week ${week} payout paid`} onClick={markPaid} disabled={!ready || paid}>
+        {!ready ? "Loading…" : paid ? "Paid" : "Unpaid"}
       </button>
       {error && <small role="status">Browser storage unavailable.</small>}
     </>
