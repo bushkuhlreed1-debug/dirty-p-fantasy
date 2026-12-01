@@ -339,8 +339,8 @@ function playoffPointsRace(standings, liveStandings, pulse, currentTeams, status
     const hasEspn=espn!=null&&espn!==""&&Number.isFinite(Number(espn));
     if(modelStatus==="Eliminated")return [];
     const clinched=modelStatus==="Clinched";
-    const espnClinched=!clinched&&hasEspn&&Number(espn)===1;
-    if(!clinched&&!espnClinched&&hasEspn&&Number(espn)===0){fallback=true;return [];}
+    const espnClinched=!modelStatus&&hasEspn&&Number(espn)===1;
+    if(!modelStatus&&hasEspn&&Number(espn)===0){fallback=true;return [];}
     if((clinched||espnClinched)&&!tiedLeader&&position!=="Wild Card"&&position!=="Playoff Position")return [];
     if(!modelStatus||espnClinched)fallback=true;
     return [{...t,racePoints:liveStandings?.byId.get(t.ownerId)?.pf??t.pointsFor,
