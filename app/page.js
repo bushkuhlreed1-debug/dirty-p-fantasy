@@ -2779,6 +2779,7 @@ export default async function Home() {
                         {divisionContender && <>
                           <span>Division title: <b>{owner.divisionOdds}%</b></span>
                           {owner.wildCardOdds != null && <span>Wild card: <b>{owner.wildCardHits > 0 && owner.wildCardOdds === 0 ? "<1%" : owner.wildCardOdds + "%"}</b></span>}
+                          {owner.wildCardExplanation && <span style={{flexBasis:"100%",lineHeight:1.45,whiteSpace:"normal"}}>{owner.wildCardExplanation}</span>}
                         </>}
                         {owner.ifProjected != null && owner.ifProjected !== owner.after && <span>If projections hold: <b>{owner.ifProjected}%</b></span>}
                       </div>
