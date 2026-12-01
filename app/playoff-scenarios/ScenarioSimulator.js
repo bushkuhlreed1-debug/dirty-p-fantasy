@@ -939,7 +939,7 @@ export default function ScenarioSimulator({
                         </strong>
 
                         <small>
-                          ESPN-anchored estimate (not official ESPN scenario odds)
+                          Score-aware estimate, calibrated to ESPN (not official scenario odds)
                         </small>
                       </div>
 
@@ -955,7 +955,7 @@ export default function ScenarioSimulator({
                         </strong>
 
                         <small>
-                          ESPN-anchored estimate (not official ESPN scenario odds)
+                          Score-aware estimate, calibrated to ESPN (not official scenario odds)
                         </small>
                       </div>
                     </div>
@@ -1178,7 +1178,7 @@ export default function ScenarioSimulator({
                 {[
                   { key: "clinch", title: "Berth guaranteed", color: "#55c993" },
                   { key: "hunt", title: "Tiebreaker dependent", color: "#e6b65b" },
-                  { key: "out", title: "Misses playoffs", color: "#e47d83" }
+                  { key: "out", title: "Guaranteed elimination", color: "#e47d83" }
                 ].map(x => (
                   <div className="dp-stat dp-road-stat" key={x.key}>
                     <strong style={{ color: x.color }}>
