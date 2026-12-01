@@ -196,6 +196,8 @@ function FinalPaths({
 }) {
   const [finish, setFinish] =
     useState("all");
+  const [pathMode,setPathMode]=useState("qualify");
+  const eliminating=pathMode==="eliminate";
 
   const [page, setPage] =
     useState(1);
@@ -229,11 +231,10 @@ function FinalPaths({
       )
       .join("");
 
+  const matchesMode=e=>eliminating ? e.kinds.get(owner.ownerId)!=="clinch" : qualified(e.kinds.get(owner.ownerId));
   const paths = entries.filter(
     e =>
-      qualified(
-        e.kinds.get(owner.ownerId)
-      ) &&
+      matchesMode(e) &&
       (
         finish === "all" ||
         describe(e) === finish
@@ -259,9 +260,7 @@ function FinalPaths({
     entries.filter(
       e =>
         describe(e) === pattern &&
-        qualified(
-          e.kinds.get(owner.ownerId)
-        )
+        matchesMode(e)
     ).length;
 
   const possiblePatterns =
@@ -339,12 +338,12 @@ function FinalPaths({
       <div className="dp-detail-heading">
         <div>
           <span className="dp-detail-kicker">PLAYOFF PATH EXPLORER</span>
-          <h3>What {owner.ownerName} Needs to Make the Playoffs</h3>
-          <p className="dp-detail-subtitle">Explore the remaining possible finishes and the results that could put {owner.ownerName.split(" ")[0]} in the postseason.</p>
+          <h3>{eliminating ? `How ${owner.ownerName} Could Miss the Playoffs` : `What ${owner.ownerName} Needs to Make the Playoffs`}</h3>
+          <p className="dp-detail-subtitle">{eliminating ? "Includes guaranteed elimination and finishes where losing a scoring tiebreaker can eliminate this owner." : `Explore the remaining possible finishes and the results that could put ${owner.ownerName.split(" ")[0]} in the postseason.`}</p>
         </div>
         <div className="dp-detail-counter">
           <strong>{paths.length.toLocaleString()}</strong>
-          <span>{baseline.exact ? "QUALIFYING COMBINATIONS" : "QUALIFYING SAMPLED PATHS"}</span>
+          <span>{eliminating ? "POSSIBLE ELIMINATION PATHS" : baseline.exact ? "QUALIFYING COMBINATIONS" : "QUALIFYING SAMPLED PATHS"}</span>
         </div>
       </div>
 
@@ -356,7 +355,11 @@ function FinalPaths({
         </p>
       )}
 
-      <p className="dp-major">
+      <div className="dp-filters" role="group" aria-label="Choose scenario type">
+        <button type="button" className={!eliminating?"on":""} onClick={()=>{setPathMode("qualify");setFinish("all");setPage(1);setOpened(null);}}>Make playoffs</button>
+        <button type="button" className={eliminating?"on":""} onClick={()=>{setPathMode("eliminate");setFinish("all");setPage(1);setOpened(null);}}>Miss playoffs ({entries.filter(e=>e.kinds.get(owner.ownerId)!=="clinch").length})</button>
+      </div>
+      {!eliminating && <><p className="dp-major">
         {smallestWins === null
           ? baseline.exact
             ? "NO QUALIFYING PLAYOFF PATH"
@@ -378,6 +381,7 @@ function FinalPaths({
           : "These are examples from sampled outcomes, not an exhaustive list. A different winning path may exist, even when none was sampled."}
       </p>
 
+      </>}
       <div className="dp-filter-head">
         <strong>Filter by remaining record</strong>
         <span>W = win · L = loss</span>
@@ -393,7 +397,7 @@ function FinalPaths({
             setOpened(null);
           }}
         >
-          All Qualifying Paths
+          {eliminating?"All Elimination Paths":"All Qualifying Paths"}
         </button>
 
         {patterns.map(pattern => (
@@ -431,11 +435,11 @@ function FinalPaths({
 
       <div className="dp-results-summary">
         <span>SCENARIO RESULTS</span>
-        <strong>{paths.length.toLocaleString()} {baseline.exact ? "qualifying combinations" : "qualifying sampled outcomes"}</strong>
+        <strong>{paths.length.toLocaleString()} {eliminating ? "possible elimination combinations" : baseline.exact ? "qualifying combinations" : "qualifying sampled outcomes"}</strong>
         <small>Showing {paths.length ? (safePage - 1) * PAGE_SIZE + 1 : 0}–{Math.min(safePage * PAGE_SIZE, paths.length)} of {paths.length.toLocaleString()}</small>
       </div>
 
-      {necessities.length > 0 && (
+      {!eliminating && necessities.length > 0 && (
         <div className="dp-necessary">
           <b>
             {baseline.exact
@@ -493,11 +497,7 @@ function FinalPaths({
                 <span className="dp-path-trigger-title">
                   <b>Scenario {index + 1}</b>
                   <small>
-                    {label(
-                      entry.kinds.get(
-                        owner.ownerId
-                      )
-                    )}
+                    {eliminating && entry.kinds.get(owner.ownerId)==="hunt" ? "Possible elimination — scoring tiebreaker dependent" : label(entry.kinds.get(owner.ownerId))}
                   </small>
                 </span>
 
@@ -506,6 +506,7 @@ function FinalPaths({
                 </span>
               </button>
 
+              {eliminating && requirement && <div style={{padding:"10px 13px",fontSize:12,color:"#e47d83"}}><b>Elimination risk:</b> Lose the deciding tiebreaker. The scoring targets below show how to stay ahead and avoid elimination.</div>}
               <ScenarioScoring requirement={requirement}/>
               {opened === index && (
                 <div className="dp-path-body">
@@ -533,10 +534,7 @@ function FinalPaths({
                     ))}
 
                   <small>
-                    This is one complete
-                    qualifying combination,
-                    not necessarily the
-                    only way to qualify.
+                    {eliminating ? "This is one complete win/loss combination in which elimination is possible; scoring may decide the final outcome." : "This is one complete qualifying combination, not necessarily the only way to qualify."}
                   </small>
                 </div>
               )}
@@ -1183,11 +1181,11 @@ export default function ScenarioSimulator({
                 {[
                   { key: "clinch", title: "Berth guaranteed", color: "#55c993" },
                   { key: "hunt", title: "Tiebreaker dependent", color: "#e6b65b" },
-                  { key: "out", title: "Guaranteed elimination", color: "#e47d83" }
+                  { key: "risk", title: "Possible elimination", color: "#e47d83" }
                 ].map(x => (
                   <div className="dp-stat dp-road-stat" key={x.key}>
                     <strong style={{ color: x.color }}>
-                      {stats[x.key].toLocaleString()}
+                      {(x.key==="risk"?stats.hunt+stats.out:stats[x.key]).toLocaleString()}
                     </strong>
                     <small>{x.title}</small>
                     <span>of {baseline.iterations.toLocaleString()} combinations</span>
@@ -1226,7 +1224,7 @@ export default function ScenarioSimulator({
                 {baseline.exact
                   ? "remaining combinations"
                   : "sampled outcomes"}.
-                {" "}These are win/loss combination counts, not playoff probabilities. Tiebreaker-dependent combinations can result in either a playoff berth or elimination. Zero guaranteed-elimination combinations does not mean zero risk of missing the playoffs.
+                {" "}These are win/loss combination counts, not playoff probabilities. Possible elimination includes tiebreaker-dependent paths and guaranteed elimination, so the categories overlap. The bar below the counts separates guaranteed berths, tiebreaker-dependent outcomes, and guaranteed elimination.
               </small>
 
               {!showSurvivalAdvice && (
