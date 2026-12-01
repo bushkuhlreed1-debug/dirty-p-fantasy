@@ -2750,39 +2750,39 @@ export default async function Home() {
           </summary>
           <div className="dp-playoff-pulse">
             <div className="dp-playoff-pulse-header">
-              <strong>Playoff odds · before vs. live scoring</strong>
+              <strong>Live playoff odds</strong>
               <span>Week {displayWeek} · Regular season ends Week {playoffPulse.regularSeasonEnd}</span>
-              {playoffPulse.futureNeutralGames>0 && <span>Future matchups: {playoffPulse.futureNeutralGames} · neutral 50/50 odds</span>}
+              
             </div>
             <div className="dp-playoff-pulse-rows">
-              {playoffPulse.movers.map(owner => (
-                <div className="dp-playoff-pulse-row" key={owner.ownerId}>
-                  <div className="dp-playoff-pulse-owner">
-                    <strong>{first(owner.name)}</strong><small>Seed #{owner.seed || '—'} · {owner.status}</small>{owner.projectedOutcome && <small className={owner.projectedOutcome === 'Win' ? 'dp-pulse-up' : owner.projectedOutcome === 'Loss' ? 'dp-pulse-down' : undefined}>Projected {owner.projectedOutcome.toLowerCase()} · {record(owner.projectedRecord)} · {owner.matchupWinPct}% matchup win estimate</small>}
-                  </div>
-                  <div className="dp-playoff-pulse-track" aria-hidden="true">
-                    <span style={{width: owner.after + "%"}}/>
-                  </div>
-                  <div className="dp-playoff-pulse-comparison">
-                    <span className="dp-playoff-pulse-value">
-                      <small>Without live results</small>
-                      <b>{owner.before === null ? "—" : owner.before + "%"}</b>
-                    </span>
-                    <span className="dp-pulse-arrow" aria-label="compared with">→</span>
-                    <span className="dp-playoff-pulse-value">
-                      <small>Live estimate</small>
+              {playoffPulse.movers.map(owner => {
+                const divisionContender = owner.divisionOdds != null &&
+                  (owner.divisionOdds > 0 || owner.divisionBaseline > 0 || owner.divisionIfProjected > 0) &&
+                  divisionRaces.some(race => race.contenders.some(contender => Number(contender.ownerId) === Number(owner.ownerId)));
+                return (
+                  <div className="dp-pulse-clean-row" key={owner.ownerId}>
+                    <div className="dp-pulse-clean-owner">
+                      <strong>{first(owner.name)}</strong>
+                      <small>#{owner.seed || '—'} · {owner.status}</small>
+                    </div>
+                    <div className="dp-pulse-clean-track" role="progressbar" aria-label={owner.name + " playoff odds"} aria-valuenow={owner.after} aria-valuemin={0} aria-valuemax={100}>
+                      <span style={{width: Math.max(0, Math.min(100, owner.after)) + "%"}}/>
+                    </div>
+                    <div className="dp-pulse-clean-odds">
                       <strong>{owner.after}%</strong>
-                    </span>
-                    <small className={"dp-playoff-pulse-delta " + (owner.change>0 ? "dp-pulse-up" : owner.change<0 ? "dp-pulse-down" : "")}>
-                      {owner.change === null ? "—" : (owner.change > 0 ? "+" : "") + owner.change + " pp"}
-                    </small>
-                    {owner.ifProjected != null && <span className="dp-playoff-pulse-value dp-pulse-if-projected"><small>If projections hold</small><b>{owner.ifProjected}%</b></span>}
+                      {owner.change != null && owner.change !== 0 && <small className={owner.change > 0 ? "dp-pulse-up" : "dp-pulse-down"}>{owner.change > 0 ? "+" : ""}{owner.change} pp</small>}
+                    </div>
+                    {(divisionContender || (owner.ifProjected != null && owner.ifProjected !== owner.after)) && (
+                      <div className="dp-pulse-clean-extra">
+                        {divisionContender && <span>Division title: <b>{owner.divisionOdds}%</b></span>}
+                        {owner.ifProjected != null && owner.ifProjected !== owner.after && <span>If projections hold: <b>{owner.ifProjected}%</b></span>}
+                      </div>
+                    )}
                   </div>
-                  <div className="dp-pulse-paths"><span>ESPN reference: {owner.espnOdds == null ? "—" : owner.espnOdds+"%"}</span>{owner.divisionOdds != null && divisionRaces.some(race => race.contenders.some(contender => Number(contender.ownerId) === Number(owner.ownerId))) && <span>Division title: <b>{owner.divisionBaseline}% → {owner.divisionOdds}%</b>{owner.divisionIfProjected != null && <> · If projections hold: <b>{owner.divisionIfProjected}%</b></>}</span>}</div>
-                </div>
-              ))}
+                );
+              })}
             </div>
-            <p><strong>What does the change mean?</strong> Both estimates use the same {playoffPulse.runs.toLocaleString("en-US")}-run model, with matching simulated scoring variation. Without live results uses season scoring averages for this week’s unfinished matchups; the live estimate uses current projected scores and remaining starter games. The difference measures the effect of live information, not the change since the last refresh. ESPN odds are only a separate reference. If projections hold assumes this week ends at the current projected scores. Division title odds track the automatic playoff berth separately. All future matchups use neutral 50/50 win odds and equal scoring distributions for tiebreakers, regardless of ESPN's early projections or team records. Current-week matchup projections update with live scoring. Only official results establish mathematical clinches and eliminations.</p>
+            <p>Live playoff odds update with current scores and projections. Changes are measured against the estimate without live results. Future matchups use 50/50 win odds. Clinches and eliminations are based on official results.</p>
           </div>
         </HomeCategory>
       )}
@@ -3770,6 +3770,26 @@ export default async function Home() {
         .dp-record-progress span {display:block;height:100%;background:#e9bd67;border-radius:20px;}
         .dp-record-distance {color:var(--dp-gold);font-size:12px;font-weight:750;}
         .dp-feature-disclaimer {display:block;color:var(--dp-muted);font-size:11px;margin-top:9px;line-height:1.5;}
+        .dp-pulse-clean-row {display:grid;grid-template-columns:minmax(110px, 1fr) minmax(0, 2.5fr) minmax(75px, auto);align-items:center;gap:6px 18px;padding:12px 0;border-bottom:1px solid var(--dp-green-line);min-width:0;}
+        .dp-pulse-clean-row:last-child {border-bottom:0;}
+        .dp-pulse-clean-owner,.dp-pulse-clean-odds {display:flex;flex-direction:column;gap:4px;min-width:0;}
+        .dp-pulse-clean-owner strong {font-size:15px;color:var(--dp-ink);}
+        .dp-pulse-clean-owner small,.dp-pulse-clean-odds small {font-size:11px;color:var(--dp-muted);}
+        .dp-pulse-clean-odds {align-items:flex-end;text-align:right;font-variant-numeric:tabular-nums;}
+        .dp-pulse-clean-odds strong {font-size:22px;color:var(--dp-ink);}
+        .dp-pulse-clean-odds .dp-pulse-up {color:var(--dp-green);}
+        .dp-pulse-clean-odds .dp-pulse-down {color:var(--dp-red);}
+        .dp-pulse-clean-track {width:100%;min-width:0;height:9px;border-radius:8px;background:var(--dp-green-line);overflow:hidden;}
+        .dp-pulse-clean-track span {display:block;height:100%;max-width:100%;border-radius:8px;background:#5bc68c;}
+        .dp-pulse-clean-extra {grid-column:2/-1;display:flex;flex-wrap:wrap;gap:5px 16px;font-size:11px;color:var(--dp-muted);}
+        .dp-pulse-clean-extra b {color:var(--dp-ink);}
+        @media(max-width:550px) {
+          .dp-pulse-clean-row {grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;}
+          .dp-pulse-clean-owner {grid-column:1;grid-row:1;}
+          .dp-pulse-clean-odds {grid-column:2;grid-row:1;}
+          .dp-pulse-clean-track {grid-column:1/-1;grid-row:2;}
+          .dp-pulse-clean-extra {grid-column:1/-1;}
+        }
         .dp-playoff-pulse {padding:20px;background:var(--dp-green-bg);border:1px solid var(--dp-green-line);border-radius:14px;}
         .dp-playoff-pulse-header {display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:18px;flex-wrap:wrap;}
         .dp-playoff-pulse-header strong {font-size:15px;color:var(--dp-ink);}
