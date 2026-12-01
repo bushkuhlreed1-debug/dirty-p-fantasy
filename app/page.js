@@ -2087,9 +2087,9 @@ export default async function Home() {
   const featuredMoment = weekMoments.length
     ? weekMoments[chicagoDay % weekMoments.length] : null;
   const recordWatches = buildRecordWatches(league, displayWeek, liveScores)
-    .filter(watch => live || watch.kind === "season" || watch.kind === "win-streak");
+    .filter(watch => live || !["week","margin"].includes(watch.kind));
   const gibbsWatch = await getGibbsRecordWatch(league, week, displayWeek === week ? liveScores : new Map());
-  if (gibbsWatch) recordWatches.unshift(gibbsWatch);
+  if (gibbsWatch) recordWatches.splice(recordWatches[0]?.kind === "perfection" ? 1 : 0, 0, gibbsWatch);
   // Future weeks deliberately use equal win probabilities. Only this week's
   // live scores and lineup projections affect matchup strength.
   const playoffOutlook = buildPlayoffPulse(league, week, displayWeek === week ? liveScores : new Map(), true, displayWeek === week ? nflGames : {});
@@ -2716,7 +2716,7 @@ export default async function Home() {
                 <p>{watch.description}</p>
                 <div className="dp-record-numbers">
                   <b>{watch.current.toFixed(watch.unit === "wins" ? 0 : 1)}</b>
-                  <small>Archive record {watch.record.toFixed(watch.unit === "wins" ? 0 : 1)}</small>
+                  <small>{watch.targetLabel || "Archive record"} {watch.record.toFixed(watch.unit === "wins" ? 0 : 1)}</small>
                 </div>
                 <div className="dp-record-progress" role="meter"
                   aria-label={watch.label}
@@ -2725,11 +2725,11 @@ export default async function Home() {
                   <span style={{ width: Math.min(100, 100 * watch.current / Math.max(watch.record,1)) + "%" }}/>
                 </div>
                 <div className="dp-record-distance">
-                  {watch.surpassed
+                  {watch.status || (watch.surpassed
                     ? (watch.final ? "New record in the archive!" : "Above the record mark — pending final score")
                     : watch.distance === 0
                       ? (watch.final ? "Archive record tied!" : "At the record mark")
-                      : watch.distance.toFixed(watch.unit === "wins" ? 0 : 1) + (watch.unit === "wins" ? " wins" : " points") + " to tie the record"}
+                      : watch.distance.toFixed(watch.unit === "wins" ? 0 : 1) + (watch.unit === "wins" ? " wins" : " points") + " to tie the record")}
                 </div>
               </div>
             ))}
