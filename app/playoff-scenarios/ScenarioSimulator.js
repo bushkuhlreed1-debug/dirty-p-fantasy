@@ -1126,8 +1126,10 @@ export default function ScenarioSimulator({
             </p>
           </div>
           {owner && <div className="dp-road-probability">
-            <span>PLAYOFF CHANCE</span>
+            <span>MAKE PLAYOFFS</span>
             <strong>{pct(displayedBaseline)}</strong>
+            <span style={{marginTop:8}}>MISS PLAYOFFS</span>
+            <strong style={{color:"#e47d83"}}>{pct(1-Math.max(0,Math.min(1,displayedBaseline)))}</strong>
             <small>{espnBaseline != null ? "ESPN projection" : "Model estimate"}</small>
           </div>}
         </div>
@@ -1174,6 +1176,9 @@ export default function ScenarioSimulator({
                 <span className="dp-pill">{statusName}</span>
               </div>
 
+              {stats.hunt > 0 && <p className="dp-muted" style={{lineHeight:1.5}}>
+                Elimination is possible in <b style={{color:"#e47d83"}}>{(stats.hunt + stats.out).toLocaleString()} of {baseline.iterations.toLocaleString()} {baseline.exact ? "remaining combinations" : "sampled outcomes"}</b>, including {stats.hunt.toLocaleString()} where the scoring tiebreaker decides the outcome.
+              </p>}
               <div className="dp-three dp-road-stats">
                 {[
                   { key: "clinch", title: "Berth guaranteed", color: "#55c993" },
@@ -1182,10 +1187,10 @@ export default function ScenarioSimulator({
                 ].map(x => (
                   <div className="dp-stat dp-road-stat" key={x.key}>
                     <strong style={{ color: x.color }}>
-                      {pct(stats[x.key] / Math.max(1, baseline.iterations))}
+                      {stats[x.key].toLocaleString()}
                     </strong>
                     <small>{x.title}</small>
-                    <span>{stats[x.key].toLocaleString()} scenarios</span>
+                    <span>of {baseline.iterations.toLocaleString()} combinations</span>
                   </div>
                 ))}
               </div>
@@ -1221,8 +1226,7 @@ export default function ScenarioSimulator({
                 {baseline.exact
                   ? "remaining combinations"
                   : "sampled outcomes"}.
-                {" "}The three categories
-                do not overlap.
+                {" "}These are win/loss combination counts, not playoff probabilities. Tiebreaker-dependent combinations can result in either a playoff berth or elimination. Zero guaranteed-elimination combinations does not mean zero risk of missing the playoffs.
               </small>
 
               {!showSurvivalAdvice && (
