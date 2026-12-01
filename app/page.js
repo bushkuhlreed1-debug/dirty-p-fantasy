@@ -2615,10 +2615,6 @@ export default async function Home() {
                 <tr key={t.ownerId}><td><b>{first(t.ownerName)}</b><small>{statusMap.get(t.ownerId)==="Division Leader"?"Current leader":"Still in contention"}</small><small>{t.games.map(g=>"W"+g.week+" vs "+g.opponent).join(" · ")}</small></td><td>{record(t)}</td><td>{t.best}</td><td><strong>{points(t.racePoints)}</strong><small>{t.gap===0?"Level with leader":t.gap>0?points(t.gap)+" behind leader":points(-t.gap)+" ahead of leader"}</small></td></tr>
               ))}</tbody>
             </table></div>
-            {pointsDecide && race.tiebreak && <div className="dp-division-scenario">
-              <strong>{race.tiebreak.gap===0?"Points For tiebreaker is currently tied":race.tiebreak.name+" holds the points tiebreaker"}</strong>
-              <p>{race.tiebreak.gap===0?race.tiebreak.name+" and "+race.tiebreak.opponent+" are tied in Points For.":race.tiebreak.name+" leads "+race.tiebreak.opponent+" by "+points(race.tiebreak.gap)+" points."} {liveStandings?"Live totals":"Official totals"}; the advantage can change before the regular season ends.</p>
-            </div>}
             {race.showdown && <div className="dp-division-scenario">
               <strong>Week {race.showdown.nextWeek} division showdown</strong>
               <p>If {race.showdown.leader} loses to {race.showdown.leaderOpponent} and {race.showdown.chaser} beats {race.showdown.chaserOpponent} this week, both enter the final week at {race.showdown.tiedRecord}.</p>
