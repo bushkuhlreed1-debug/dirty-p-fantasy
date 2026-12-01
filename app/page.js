@@ -13,6 +13,7 @@ import AutoRefresh from "./components/AutoRefresh";
 import HomeCategory from "./components/HomeCategory";
 import MatchupLineupSwitcher from "./components/MatchupLineupSwitcher";
 import { buildRecordWatches, buildPlayoffPulse } from "../lib/liveFeatures";
+import { getGibbsRecordWatch } from "../lib/playerRecordWatch";
 import { buildWeekHistory } from "../lib/weekHistory";
 
 export const dynamic = "force-dynamic";
@@ -2085,7 +2086,10 @@ export default async function Home() {
   }).format(new Date()));
   const featuredMoment = weekMoments.length
     ? weekMoments[chicagoDay % weekMoments.length] : null;
-  const recordWatches = live ? buildRecordWatches(league, displayWeek, liveScores) : [];
+  const recordWatches = buildRecordWatches(league, displayWeek, liveScores)
+    .filter(watch => live || watch.kind === "season" || watch.kind === "win-streak");
+  const gibbsWatch = await getGibbsRecordWatch(league, week, displayWeek === week ? liveScores : new Map());
+  if (gibbsWatch) recordWatches.unshift(gibbsWatch);
   // Future weeks deliberately use equal win probabilities. Only this week's
   // live scores and lineup projections affect matchup strength.
   const playoffOutlook = buildPlayoffPulse(league, week, displayWeek === week ? liveScores : new Map(), true, displayWeek === week ? nflGames : {});
@@ -2711,8 +2715,8 @@ export default async function Home() {
                 <strong>{watch.title}</strong>
                 <p>{watch.description}</p>
                 <div className="dp-record-numbers">
-                  <b>{watch.current.toFixed(1)}</b>
-                  <small>Archive record {watch.record.toFixed(1)}</small>
+                  <b>{watch.current.toFixed(watch.unit === "wins" ? 0 : 1)}</b>
+                  <small>Archive record {watch.record.toFixed(watch.unit === "wins" ? 0 : 1)}</small>
                 </div>
                 <div className="dp-record-progress" role="meter"
                   aria-label={watch.label}
@@ -2723,13 +2727,15 @@ export default async function Home() {
                 <div className="dp-record-distance">
                   {watch.surpassed
                     ? (watch.final ? "New record in the archive!" : "Above the record mark — pending final score")
-                    : watch.distance.toFixed(1) + " points from the record"}
+                    : watch.distance === 0
+                      ? (watch.final ? "Archive record tied!" : "At the record mark")
+                      : watch.distance.toFixed(watch.unit === "wins" ? 0 : 1) + (watch.unit === "wins" ? " wins" : " points") + " to tie the record"}
                 </div>
               </div>
             ))}
           </div>
           <small className="dp-feature-disclaimer">
-            Records use the historical regular-season archive. Live scores can change until final.
+            Team records use the historical regular-season archive. The RB watch compares actual current regular-season starting-lineup points with the archived player-season benchmark; older player totals may include different scoring periods. Live scores can change until final.
           </small>
         </HomeCategory>
       )}
