@@ -2372,18 +2372,9 @@ export default async function Home() {
         <div className="dp-league-heading">
           <p className="eyebrow">PEARLAND, TEXAS · EST. 2014</p>
           <h1>Dirty P Fantasy Football</h1>
-        </div>
-        <div className="owners-count">
-          <strong>{week}</strong>
-          <span>CURRENT WEEK</span>
-        </div>
-      </header>
-
-      <HomeCategory category="league-origin" className="section-block dp-home-origin">
-        <summary className="section-heading dp-home-category-toggle">
-          <h2>How Dirty P Started</h2>
-        </summary>
-        <div className="dp-home-origin-copy">
+          <details className="dp-embedded-origin" style={{ marginTop: 8 }}>
+            <summary style={{ cursor: "pointer", fontSize: 12, fontWeight: 700, color: "var(--dp-muted)", width: "fit-content" }}>How Dirty P Started</summary>
+        <div className="dp-home-origin-copy" style={{ fontSize: 13, lineHeight: 1.6, maxWidth: 620, textAlign: "left" }}>
           <p>
             Dirty P started with a group of friends who grew up together in
             Pearland, Texas. Before we had a league of our own, we spent a few
@@ -2399,7 +2390,14 @@ export default async function Home() {
             and Jacob still play today.
           </p>
         </div>
-      </HomeCategory>
+          </details>
+        </div>
+        <div className="owners-count">
+          <strong>{week}</strong>
+          <span>CURRENT WEEK</span>
+        </div>
+      </header>
+
 
       <WeeklyImpact impact={weeklyImpact} />
 
