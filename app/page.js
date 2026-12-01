@@ -2776,7 +2776,10 @@ export default async function Home() {
                     </div>
                     {(divisionContender || (owner.ifProjected != null && owner.ifProjected !== owner.after)) && (
                       <div className="dp-pulse-clean-extra">
-                        {divisionContender && <span>Division title: <b>{owner.divisionOdds}%</b></span>}
+                        {divisionContender && <>
+                          <span>Division title: <b>{owner.divisionOdds}%</b></span>
+                          {owner.wildCardOdds != null && <span>Wild card: <b>{owner.wildCardHits > 0 && owner.wildCardOdds === 0 ? "<1%" : owner.wildCardOdds + "%"}</b></span>}
+                        </>}
                         {owner.ifProjected != null && owner.ifProjected !== owner.after && <span>If projections hold: <b>{owner.ifProjected}%</b></span>}
                       </div>
                     )}
@@ -2784,7 +2787,7 @@ export default async function Home() {
                 );
               })}
             </div>
-            <p>Live playoff odds update with current scores and projections. Changes are measured against the estimate without live results. Future matchups use 50/50 win odds. Clinches and eliminations are based on official results.</p>
+            <p>Live playoff odds update with current scores and projections. Changes are measured against the estimate without live results. Future matchups use 50/50 win odds. Division-title and wild-card odds are separate paths to a playoff berth; 0% means no such outcome in the simulations, not necessarily mathematical elimination. Clinches and eliminations are based on official results.</p>
           </div>
         </HomeCategory>
       )}
