@@ -1637,10 +1637,10 @@ function MatchupCard({
             : "MATCHUP PREVIEW"}
         </span>
       </div>
-      {live && matchup.playoffImplications && (
+      {((live && matchup.playoffImplications) || matchup.finaleGame) && (
         <div className="dp-playoff-implications-label">
           <span aria-hidden="true">◆</span> PLAYOFF IMPLICATIONS
-          <small>Current playoff race</small>
+          <small>{matchup.finaleGame ? "Final two playoff spots" : "Current playoff race"}</small>
         </div>
       )}
 
@@ -1710,7 +1710,7 @@ function MatchupCard({
       className={
         "dp-matchup-card " +
         (featured ? "dp-featured-matchup" : "") +
-        (live && matchup.playoffImplications ? " dp-playoff-implications" : "")
+        (((live && matchup.playoffImplications) || matchup.finaleGame) ? " dp-playoff-implications" : "")
       }
     >
       {live ? (
@@ -2159,6 +2159,19 @@ export default async function Home() {
       season
   );
 
+  const regularSeasonEnd = n(league.regularSeasonMatchupCount) ||
+    availableWeeks[availableWeeks.length - 1] || 0;
+  const isRegularSeason = regularSeasonEnd > 0 && week <= regularSeasonEnd;
+  // One-time 2026 finale: use the confirmed four remaining contenders.
+  const finaleSpotlight = season === 2026 && isRegularSeason &&
+    week === regularSeasonEnd && displayWeek === regularSeasonEnd;
+  const finaleContenders = new Map([
+    ["Reed Bushkuhl", "Reed"],
+    ["Brent Fleischer", "Brent"],
+    ["Edward Wachtel", "Tres"],
+    ["Tyler Guenther", "Tyler"]
+  ]);
+
   const rankedMatchups =
     weeklyGames
       .map(game => {
@@ -2226,6 +2239,16 @@ export default async function Home() {
           )
         );
 
+        const contendersInGame = finaleSpotlight
+          ? [awayName, homeName].filter(name => finaleContenders.has(name))
+          : [];
+        const finaleGame = contendersInGame.length > 0;
+        const finaleNote = finaleGame
+          ? contendersInGame.map(name => finaleContenders.get(name)).join(" and ") +
+            (contendersInGame.length === 1 ? " is" : " are") +
+            " in the race for the final two playoff spots. Final records and standings tiebreakers matter."
+          : "";
+
         let hype = 0;
 
         if (
@@ -2278,7 +2301,7 @@ export default async function Home() {
           hype += 3;
         }
 
-        const notes = [];
+        const notes = finaleNote ? [finaleNote] : [];
 
         if (
           rival &&
@@ -2339,7 +2362,9 @@ export default async function Home() {
             teamLive(homeId),
 
           rival,
-          playoffImplications: isPlayoffRace,
+          playoffImplications: finaleSpotlight ? finaleGame : isPlayoffRace,
+          finaleGame,
+          finaleContenderCount: contendersInGame.length,
           week: displayWeek,
           hype,
 
@@ -2356,14 +2381,16 @@ export default async function Home() {
       })
       .sort(
         (a, b) =>
-          b.hype - a.hype
+          (b.finaleContenderCount - a.finaleContenderCount) || (b.hype - a.hype)
       );
 
-  const gameOfTheWeek =
-    rankedMatchups[0];
+  const featuredMatchups = !isRegularSeason ? [] : finaleSpotlight
+    ? rankedMatchups.filter(matchup => matchup.finaleGame)
+    : rankedMatchups.slice(0, 1);
 
-  const otherMatchups =
-    rankedMatchups.slice(1);
+  const otherMatchups = isRegularSeason
+    ? rankedMatchups.filter(matchup => !featuredMatchups.includes(matchup))
+    : rankedMatchups.slice(1);
 
   // ==================================================
   // HOMEPAGE RENDER
@@ -2802,7 +2829,7 @@ export default async function Home() {
           <summary className="section-heading dp-home-category-toggle">
             <div>
               <p className="eyebrow">
-                LIVE · WEEK {displayWeek}
+                LIVE · WEEK {displayWeek}{finaleSpotlight ? " · FINAL TWO PLAYOFF SPOTS" : ""}
               </p>
 
               <h2>
@@ -2839,34 +2866,36 @@ export default async function Home() {
           GAME OF THE WEEK
       ========================================== */}
 
-      {pregame && (
+      {pregame && isRegularSeason && (
         <HomeCategory category="featured-matchup" className="section-block">
           <summary className="section-heading dp-home-category-toggle">
             <div>
               <p className="eyebrow">
-                WEEK {displayWeek} SPOTLIGHT
+                WEEK {displayWeek} {finaleSpotlight ? "· REGULAR SEASON FINALE" : "SPOTLIGHT"}
               </p>
 
               <h2>
-                Game of the Week
-              </h2>
+                {finaleSpotlight ? "Games to Watch" : "Game of the Week"}
             </div>
 
             <span>
-              Featured Fantasy Matchup
+              {finaleSpotlight ? "4 contenders · 2 playoff spots" : "Featured Fantasy Matchup"}
             </span>
           </summary>
 
-          {gameOfTheWeek ? (
-            <MatchupCard
-              matchup={gameOfTheWeek}
-              featured
-            />
+          {featuredMatchups.length ? (
+            finaleSpotlight ? (
+              <div className="dp-matchup-grid">
+                {featuredMatchups.map(matchup => (
+                  <MatchupCard key={pairKey(matchup.game)} matchup={matchup} featured />
+                ))}
+              </div>
+            ) : (
+              <MatchupCard matchup={featuredMatchups[0]} featured />
+            )
           ) : (
             <div className="dp-empty">
-              Game of the Week will
-              appear when the schedule
-              is available.
+              {finaleSpotlight ? "Playoff-race matchups" : "Game of the Week"} will appear when the schedule is available.
             </div>
           )}
         </HomeCategory>
