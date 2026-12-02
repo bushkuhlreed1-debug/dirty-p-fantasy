@@ -1621,12 +1621,12 @@ function MatchupCard({
     <>
       <div className="dp-matchup-top">
         <span>
-          {matchup.rival &&
+          {matchup.stageLabel || (matchup.rival &&
           matchup.week === 11
             ? "RIVALRY WEEK"
             : featured
             ? "FEATURED MATCHUP"
-            : `WEEK ${matchup.week}`}
+            : `WEEK ${matchup.week}`)}
         </span>
 
         <span>
@@ -1923,8 +1923,18 @@ export default async function Home() {
     (a, b) => a - b
   );
 
-  const displayWeek =
-    availableWeeks.includes(week)
+  const regularSeasonEnd = n(league.regularSeasonMatchupCount) ||
+    availableWeeks[availableWeeks.length - 1] || 0;
+  const isRegularSeason = regularSeasonEnd > 0 && week <= regularSeasonEnd;
+  const postseasonGames = currentSeasonMatchups.filter(game =>
+    n(game.matchup_period) > regularSeasonEnd &&
+    (game.is_playoff || game.is_consolation)
+  );
+  const postseasonWeeks = [...new Set(postseasonGames.map(game => n(game.matchup_period)))].sort((a,b) => a-b);
+  const displayWeek = !isRegularSeason
+    ? (postseasonWeeks.includes(week) ? week :
+        (postseasonWeeks.find(period => period >= week) || postseasonWeeks.at(-1) || week))
+    : availableWeeks.includes(week)
       ? week
       : availableWeeks.find(
           item => item >= week
@@ -1935,7 +1945,7 @@ export default async function Home() {
         week;
 
   const weeklyGames =
-    regularGames.filter(
+    (isRegularSeason ? regularGames : postseasonGames).filter(
       game =>
         n(game.matchup_period) ===
         displayWeek
@@ -2094,7 +2104,7 @@ export default async function Home() {
   // live scores and lineup projections affect matchup strength.
   const playoffOutlook = buildPlayoffPulse(league, week, displayWeek === week ? liveScores : new Map(), true, displayWeek === week ? nflGames : {});
   const playoffPulse = live && displayWeek === week ? playoffOutlook : null;
-  const liveStandings = live && displayWeek === week ? buildLiveStandings(standings, regularGames, displayWeek, liveScores, nflGames, n(playoffTeamCount) || PLAYOFF_TEAMS, league.playoffSeedingRule, league.regularSeasonMatchupCount) : null;
+  const liveStandings = isRegularSeason && live && displayWeek === week ? buildLiveStandings(standings, regularGames, displayWeek, liveScores, nflGames, n(playoffTeamCount) || PLAYOFF_TEAMS, league.playoffSeedingRule, league.regularSeasonMatchupCount) : null;
   const divisionRaces = hasTwoDivisions ? buildDivisionRaces(divisionStandings, standings, regularGames, week, league.regularSeasonMatchupCount, liveStandings) : [];
   const pointsRace = playoffPointsRace(standings, liveStandings, playoffOutlook, currentTeams, statusMap, divisionRaces);
   const pointsRaceRule = String(league.playoffSeedingRule || "").toUpperCase();
@@ -2159,9 +2169,6 @@ export default async function Home() {
       season
   );
 
-  const regularSeasonEnd = n(league.regularSeasonMatchupCount) ||
-    availableWeeks[availableWeeks.length - 1] || 0;
-  const isRegularSeason = regularSeasonEnd > 0 && week <= regularSeasonEnd;
   // One-time 2026 finale: use the confirmed four remaining contenders.
   const finaleSpotlight = season === 2026 && isRegularSeason &&
     week === regularSeasonEnd && displayWeek === regularSeasonEnd;
@@ -2171,6 +2178,46 @@ export default async function Home() {
     ["Edward Wachtel", "Tres"],
     ["Tyler Guenther", "Tyler"]
   ]);
+
+  const postseasonRound = !isRegularSeason ? Math.max(1, displayWeek - regularSeasonEnd) : 0;
+  const postseasonPlacement = new Map();
+  if (postseasonRound >= 2) {
+    const firstRound = postseasonGames.filter(game =>
+      n(game.matchup_period) === regularSeasonEnd + 1);
+    const titleRound = [...new Map(firstRound.filter(game =>
+      !game.is_consolation && !game.is_third_place).map(game => [pairKey(game),game])).values()];
+    const ladderRound = [...new Map(firstRound.filter(game =>
+      game.is_consolation && !game.is_third_place).map(game => [pairKey(game),game])).values()];
+    const winner = game => isFinal(game) ? getWinner(game) : null;
+    const loser = game => {
+      const won = winner(game);
+      return won ? (won === n(game.home_owner_id) ? n(game.away_owner_id) : n(game.home_owner_id)) : null;
+    };
+    const addPlacement = (a,b,place) => {
+      if (a > 0 && b > 0 && a !== b)
+        postseasonPlacement.set(pairKey({home_owner_id:a,away_owner_id:b}),place);
+    };
+    if (titleRound.length === 2) {
+      addPlacement(winner(titleRound[0]),winner(titleRound[1]),1);
+      addPlacement(loser(titleRound[0]),loser(titleRound[1]),3);
+    }
+    // ESPN's six-team consolation ladder starts 5v6, 7v8, 9v10.
+    // Winners move up and losers move down, staying at the top/bottom
+    // when already at the end. Validate the original seed pairings.
+    const seed = id => standingsByOwner.get(n(id))?.seed || 0;
+    const gameSeeds = game => [seed(game.home_owner_id),seed(game.away_owner_id)].sort((a,b)=>a-b);
+    ladderRound.sort((a,b)=>gameSeeds(a)[0]-gameSeeds(b)[0]);
+    if (ladderRound.length === 3 && ladderRound.every((game,index) => {
+      const seeds = gameSeeds(game);
+      return seeds[0] === 5 + 2*index && seeds[1] === 6 + 2*index;
+    })) {
+      const [top,middle,bottom] = ladderRound;
+      addPlacement(winner(top),winner(middle),5);
+      addPlacement(loser(top),winner(bottom),7);
+      addPlacement(loser(middle),loser(bottom),9);
+    }
+  }
+  const placementLabels = {1:"Championship",3:"3rd Place Game",5:"5th Place Game",7:"7th Place Game",9:"9th Place Game"};
 
   const rankedMatchups =
     weeklyGames
@@ -2301,6 +2348,15 @@ export default async function Home() {
           hype += 3;
         }
 
+        const placement = postseasonRound >= 2
+          ? (game.is_championship ? 1 : game.is_third_place ? 3 : postseasonPlacement.get(pairKey(game)))
+          : null;
+        const postseasonTitleGame = !game.is_consolation || placement === 1 || placement === 3;
+        const stageLabel = !isRegularSeason
+          ? (placementLabels[placement] || (postseasonTitleGame
+              ? (postseasonRound === 1 ? "Semifinal" : "Playoff Game")
+              : "Consolation Game"))
+          : null;
         const notes = finaleNote ? [finaleNote] : [];
 
         if (
@@ -2362,7 +2418,10 @@ export default async function Home() {
             teamLive(homeId),
 
           rival,
-          playoffImplications: finaleSpotlight ? finaleGame : isPlayoffRace,
+          playoffImplications: isRegularSeason && (finaleSpotlight ? finaleGame : isPlayoffRace),
+          placement,
+          stageLabel,
+          postseasonTitleGame,
           finaleGame,
           finaleContenderCount: contendersInGame.length,
           week: displayWeek,
@@ -2381,6 +2440,7 @@ export default async function Home() {
       })
       .sort(
         (a, b) =>
+          (!isRegularSeason ? (a.placement || 99) - (b.placement || 99) : 0) ||
           (b.finaleContenderCount - a.finaleContenderCount) || (b.hype - a.hype)
       );
 
@@ -2390,7 +2450,9 @@ export default async function Home() {
 
   const otherMatchups = isRegularSeason
     ? rankedMatchups.filter(matchup => !featuredMatchups.includes(matchup))
-    : rankedMatchups.slice(1);
+    : rankedMatchups;
+  const playoffMatchups = !isRegularSeason ? rankedMatchups.filter(matchup => matchup.postseasonTitleGame) : [];
+  const consolationMatchups = !isRegularSeason ? rankedMatchups.filter(matchup => !matchup.postseasonTitleGame) : [];
 
   // ==================================================
   // HOMEPAGE RENDER
@@ -2824,7 +2886,39 @@ export default async function Home() {
           LIVE SCOREBOARD
       ========================================== */}
 
-      {live && (
+      {!isRegularSeason && (
+        <>
+          {[
+            { category: "postseason-playoffs", title: "Playoff Games", games: playoffMatchups },
+            { category: "postseason-consolation", title: "Consolation Games", games: consolationMatchups }
+          ].map(group => (
+            <section key={group.category} className="section-block" id={group.category === "postseason-playoffs" ? "live-scoreboard" : undefined}>
+              <div className="section-heading">
+                <div>
+                  <p className="eyebrow">ROUND {postseasonRound} · WEEK {displayWeek}</p>
+                  <h2>{group.title}</h2>
+                </div>
+                <span>{live ? "Live scores · Player lineups" : "Matchup previews"}</span>
+              </div>
+              {group.games.length ? (
+                <div className={"dp-matchup-grid" + (live ? " dp-live-matchup-grid" : "")}>
+                  {group.games.map(matchup => (
+                    <MatchupCard key={pairKey(matchup.game)} matchup={matchup}
+                      live={live} nflGames={nflGames} playerBoxScores={playerBoxScores} />
+                  ))}
+                </div>
+              ) : (
+                <div className="dp-empty">Matchups will appear when ESPN publishes the bracket.</div>
+              )}
+              {group.category === "postseason-playoffs" && (
+                <div className="page-nav"><Link href="/scoreboard">Browse all weekly scoreboards →</Link></div>
+              )}
+            </section>
+          ))}
+        </>
+      )}
+
+      {live && isRegularSeason && (
         <HomeCategory category="scoreboard" className="section-block">
           <summary className="section-heading dp-home-category-toggle">
             <div>
@@ -2905,7 +2999,7 @@ export default async function Home() {
           MATCHUP PREVIEWS
       ========================================== */}
 
-      {pregame && (
+      {pregame && isRegularSeason && (
         <HomeCategory category="matchup-previews" className="section-block">
           <summary className="section-heading dp-home-category-toggle">
             <div>
