@@ -2911,7 +2911,7 @@ export default async function Home() {
                 <div className="dp-empty">Matchups will appear when ESPN publishes the bracket.</div>
               )}
               {group.category === "postseason-playoffs" && (
-                <div className="page-nav"><Link href="/scoreboard">Browse all weekly scoreboards →</Link></div>
+                <div className="page-nav"><Link href="/scoreboard">Weekly payout winners →</Link></div>
               )}
             </section>
           ))}
@@ -2936,7 +2936,7 @@ export default async function Home() {
             </span>
           </summary>
 
-          <div className="page-nav" id="live-scoreboard"><Link href="/scoreboard">Browse all weekly scoreboards →</Link></div>
+          <div className="page-nav" id="live-scoreboard"><Link href="/scoreboard">Weekly payout winners →</Link></div>
 
           <div className="dp-matchup-grid dp-live-matchup-grid">
             {rankedMatchups.map(
