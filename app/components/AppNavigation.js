@@ -6,13 +6,13 @@ import { useEffect, useState } from "react";
 
 const links = [
   { href: "/", label: "Home", icon: "pear" },
+  { href: "/scoreboard", label: "Weekly Payout Winners", mobileLabel: "Payouts", icon: "banknote" },
   { href: "/owners", label: "Owners", icon: "users" },
-  { href: "/champions", label: "Champions", icon: "trophy" },
-  { href: "/notifications", label: "Notifications", mobileLabel: "Alerts", icon: "bell" },
-  { href: "/scoreboard", label: "Weekly Payout Winners", mobileLabel: "Payout Winners", icon: "chart" },
+  { href: "/goat", label: "GOAT Rankings", mobileLabel: "GOAT", icon: "crown" },
   { href: "/records", label: "Records", icon: "chart" },
-  { href: "/goat", label: "GOAT Rankings", icon: "crown" },
+  { href: "/champions", label: "Champions", icon: "trophy" },
   { href: "/map", label: "Owner Map", icon: "map" },
+  { href: "/notifications", label: "Notifications", mobileLabel: "Alerts", icon: "bell" },
 ];
 
 const primaryLinks = links.slice(0, 4);
@@ -63,6 +63,14 @@ function NavIcon({ name, size = 21 }) {
       <>
         <path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8Z" />
         <path d="M10 21h4" />
+      </>
+    ),
+
+    banknote: (
+      <>
+        <rect x="3" y="6" width="18" height="12" rx="2" />
+        <circle cx="12" cy="12" r="2.5" />
+        <path d="M7 12h.01M17 12h.01" />
       </>
     ),
 
