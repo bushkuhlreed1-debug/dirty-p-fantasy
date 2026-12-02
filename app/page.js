@@ -2970,6 +2970,7 @@ export default async function Home() {
 
               <h2>
                 {finaleSpotlight ? "Games to Watch" : "Game of the Week"}
+              </h2>
             </div>
 
             <span>
