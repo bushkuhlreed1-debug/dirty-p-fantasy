@@ -12,7 +12,6 @@ const links = [
   { href: "/scoreboard", label: "Weekly Payout Winners", mobileLabel: "Payout Winners", icon: "chart" },
   { href: "/records", label: "Records", icon: "chart" },
   { href: "/goat", label: "GOAT Rankings", icon: "crown" },
-  { href: "/rivalry-week", label: "Rivalry Week", icon: "swords" },
   { href: "/map", label: "Owner Map", icon: "map" },
 ];
 
