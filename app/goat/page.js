@@ -436,7 +436,9 @@ function GoatOwnerCard({
         </div>
 
         <div style={{ borderRight: "1px solid var(--dp-line)" }}>
-          <span>RECORD</span>
+          <span style={{ fontSize: "0.5rem", lineHeight: 1.25, letterSpacing: "0.04em", maxWidth: "100%", overflowWrap: "anywhere" }}>
+            REGULAR SEASON RECORD
+          </span>
 
           <strong style={{ marginTop: "auto" }}>
             {formatRecord(
