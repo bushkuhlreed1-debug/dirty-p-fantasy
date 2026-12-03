@@ -427,10 +427,15 @@ function GoatOwnerCard({
         </div>
       </div>
 
-      {/* REGULAR SEASON */}
+      {/* CAREER LONGEVITY AND REGULAR SEASON */}
 
-      <div className="owner-record">
+      <div className="owner-record" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
         <div>
+          <strong>{owner.seasons}</strong>
+          <span>SEASONS</span>
+        </div>
+
+        <div style={{ borderRight: "1px solid var(--dp-line)" }}>
           <strong>
             {formatRecord(
               owner.wins,
@@ -490,23 +495,6 @@ function GoatOwnerCard({
           <span>
             Semifinal/Championship Wins
           </span>
-        </div>
-      </div>
-
-      {/* CAREER LONGEVITY */}
-
-      <div className="owner-record">
-        <div>
-          <strong>{owner.seasons}</strong>
-          <span>SEASONS</span>
-        </div>
-
-        <div>
-          <strong>
-            {formatNumber(owner.pointsFor)}
-          </strong>
-
-          <span>CAREER POINTS</span>
         </div>
       </div>
 
