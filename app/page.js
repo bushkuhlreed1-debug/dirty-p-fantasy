@@ -1930,10 +1930,11 @@ export default async function Home() {
     n(game.matchup_period) > regularSeasonEnd &&
     (game.is_playoff || game.is_consolation)
   );
-  const postseasonWeeks = [...new Set(postseasonGames.map(game => n(game.matchup_period)))].sort((a,b) => a-b);
+  // Never substitute an older round while ESPN is publishing the next bracket.
+  // Dirty P has two postseason matchup periods; keep the final round visible
+  // if ESPN's current period moves beyond the end of the season.
   const displayWeek = !isRegularSeason
-    ? (postseasonWeeks.includes(week) ? week :
-        (postseasonWeeks.find(period => period >= week) || postseasonWeeks.at(-1) || week))
+    ? Math.min(week, regularSeasonEnd + 2)
     : availableWeeks.includes(week)
       ? week
       : availableWeeks.find(
@@ -2188,7 +2189,9 @@ export default async function Home() {
       !game.is_consolation && !game.is_third_place).map(game => [pairKey(game),game])).values()];
     const ladderRound = [...new Map(firstRound.filter(game =>
       game.is_consolation && !game.is_third_place).map(game => [pairKey(game),game])).values()];
-    const winner = game => isFinal(game) ? getWinner(game) : null;
+    const winner = game => game.completed === true &&
+      ["HOME", "AWAY"].includes(String(game.winner || "").toUpperCase())
+      ? getWinner(game) : null;
     const loser = game => {
       const won = winner(game);
       return won ? (won === n(game.home_owner_id) ? n(game.away_owner_id) : n(game.home_owner_id)) : null;
@@ -2204,7 +2207,10 @@ export default async function Home() {
     // ESPN's six-team consolation ladder starts 5v6, 7v8, 9v10.
     // Winners move up and losers move down, staying at the top/bottom
     // when already at the end. Validate the original seed pairings.
-    const seed = id => standingsByOwner.get(n(id))?.seed || 0;
+    // Use ESPN's published playoff seeds, never a local standings fallback.
+    const officialSeeds = new Map(currentTeams.map(team =>
+      [n(team.owner_id), n(team.playoff_seed)]));
+    const seed = id => officialSeeds.get(n(id)) || 0;
     const gameSeeds = game => [seed(game.home_owner_id),seed(game.away_owner_id)].sort((a,b)=>a-b);
     ladderRound.sort((a,b)=>gameSeeds(a)[0]-gameSeeds(b)[0]);
     if (ladderRound.length === 3 && ladderRound.every((game,index) => {
@@ -2217,6 +2223,27 @@ export default async function Home() {
       addPlacement(loser(middle),loser(bottom),9);
     }
   }
+  // Once ESPN has finalized the entire last round, its final standings
+  // supersede all bracket-path labels (including commissioner overrides).
+  const officialRanks = new Map(currentTeams.map(team =>
+    [n(team.owner_id), n(team.espn_final_rank)]));
+  const finalGames = [...new Map(postseasonGames.filter(game =>
+    n(game.matchup_period) === regularSeasonEnd + 2)
+    .map(game => [pairKey(game), game])).values()];
+  const finalParticipants = new Set(finalGames.flatMap(game =>
+    [n(game.home_owner_id), n(game.away_owner_id)]));
+  const ranks = [...officialRanks.values()].sort((a,b) => a-b);
+  const hasOfficialFinalRanks = postseasonRound >= 2 &&
+    currentTeams.length === 10 && officialRanks.size === 10 &&
+    ranks.every((rank,index) => rank === index + 1) &&
+    finalGames.length === 5 && finalParticipants.size === 10 &&
+    finalGames.every(game => game.completed === true);
+  const officialPlacement = game => {
+    const pair = [officialRanks.get(n(game.home_owner_id)),
+      officialRanks.get(n(game.away_owner_id))].sort((a,b)=>a-b);
+    return pair[0] > 0 && pair[0] % 2 === 1 && pair[1] === pair[0] + 1
+      ? pair[0] : null;
+  };
   const placementLabels = {1:"Championship",3:"3rd Place Game",5:"5th Place Game",7:"7th Place Game",9:"9th Place Game"};
 
   const rankedMatchups =
@@ -2349,9 +2376,12 @@ export default async function Home() {
         }
 
         const placement = postseasonRound >= 2
-          ? (game.is_championship ? 1 : game.is_third_place ? 3 : postseasonPlacement.get(pairKey(game)))
+          ? (hasOfficialFinalRanks ? officialPlacement(game) :
+              game.is_championship ? 1 : game.is_third_place ? 3 :
+              postseasonPlacement.get(pairKey(game)))
           : null;
-        const postseasonTitleGame = !game.is_consolation || placement === 1 || placement === 3;
+        const postseasonTitleGame = placement != null
+          ? placement <= 3 : !game.is_consolation;
         const stageLabel = !isRegularSeason
           ? (placementLabels[placement] || (postseasonTitleGame
               ? (postseasonRound === 1 ? "Semifinal" : "Playoff Game")
@@ -2908,7 +2938,7 @@ export default async function Home() {
                   ))}
                 </div>
               ) : (
-                <div className="dp-empty">Matchups will appear when ESPN publishes the bracket.</div>
+                <div className="dp-empty">Matchups will appear when ESPN publishes the bracket for this round.</div>
               )}
               {group.category === "postseason-playoffs" && (
                 <div className="page-nav"><Link href="/scoreboard">Weekly payout winners →</Link></div>
