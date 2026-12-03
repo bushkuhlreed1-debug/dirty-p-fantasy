@@ -436,7 +436,7 @@ function GoatOwnerCard({
         </div>
 
         <div style={{ borderRight: "1px solid var(--dp-line)" }}>
-          <span>REGULAR SEASON RECORD</span>
+          <span>RECORD</span>
 
           <strong style={{ marginTop: "auto" }}>
             {formatRecord(
