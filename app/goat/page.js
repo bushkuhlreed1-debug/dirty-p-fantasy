@@ -422,8 +422,8 @@ function GoatOwnerCard({
         </div>
 
         <div className="owner-title-count">
+          <span style={{ marginTop: 0, marginBottom: 4 }}>GOAT POINTS</span>
           <strong>{owner.goatScore}</strong>
-          <span>GOAT POINTS</span>
         </div>
       </div>
 
@@ -431,28 +431,28 @@ function GoatOwnerCard({
 
       <div className="owner-record" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
         <div>
-          <strong>{owner.seasons}</strong>
           <span>SEASONS</span>
+          <strong style={{ marginTop: "auto" }}>{owner.seasons}</strong>
         </div>
 
         <div style={{ borderRight: "1px solid var(--dp-line)" }}>
-          <strong>
+          <span>REGULAR SEASON RECORD</span>
+
+          <strong style={{ marginTop: "auto" }}>
             {formatRecord(
               owner.wins,
               owner.losses,
               owner.ties
             )}
           </strong>
-
-          <span>REGULAR SEASON RECORD</span>
         </div>
 
         <div>
-          <strong>
+          <span>WIN %</span>
+
+          <strong style={{ marginTop: "auto" }}>
             {owner.winPct.toFixed(1)}%
           </strong>
-
-          <span>WIN %</span>
         </div>
       </div>
 
@@ -460,12 +460,12 @@ function GoatOwnerCard({
 
       <div className="owner-record">
         <div>
-          <strong>{formatRecord(owner.playoffWins, owner.playoffLosses, owner.playoffTies)}</strong>
           <span>PLAYOFF RECORD</span>
+          <strong style={{ marginTop: "auto" }}>{formatRecord(owner.playoffWins, owner.playoffLosses, owner.playoffTies)}</strong>
         </div>
         <div>
-          <strong>{getWinPct(owner.playoffWins, owner.playoffLosses, owner.playoffTies).toFixed(1)}%</strong>
           <span>PLAYOFF WIN %</span>
+          <strong style={{ marginTop: "auto" }}>{getWinPct(owner.playoffWins, owner.playoffLosses, owner.playoffTies).toFixed(1)}%</strong>
         </div>
       </div>
 
@@ -473,28 +473,28 @@ function GoatOwnerCard({
 
       <div className="owner-stats-grid">
         <div>
-          <strong>{owner.championships}</strong>
           <span>Titles</span>
+          <strong style={{ marginTop: "auto" }}>{owner.championships}</strong>
         </div>
 
         <div>
-          <strong>{owner.finalsAppearances}</strong>
           <span>Finals</span>
+          <strong style={{ marginTop: "auto" }}>{owner.finalsAppearances}</strong>
         </div>
 
         <div>
-          <strong>{owner.playoffAppearances}</strong>
           <span>Playoffs</span>
+          <strong style={{ marginTop: "auto" }}>{owner.playoffAppearances}</strong>
         </div>
 
         <div>
-          <strong>
-            {owner.qualifyingPlayoffWins}
-          </strong>
-
           <span style={{ fontSize: "0.5rem", lineHeight: 1.25, maxWidth: "100%", overflowWrap: "anywhere" }}>
             Semifinal/<wbr />Championship Wins
           </span>
+
+          <strong style={{ marginTop: "auto" }}>
+            {owner.qualifyingPlayoffWins}
+          </strong>
         </div>
       </div>
 
