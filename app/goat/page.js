@@ -492,8 +492,8 @@ function GoatOwnerCard({
             {owner.qualifyingPlayoffWins}
           </strong>
 
-          <span>
-            Semifinal/Championship Wins
+          <span style={{ fontSize: "0.5rem", lineHeight: 1.25, maxWidth: "100%", overflowWrap: "anywhere" }}>
+            Semifinal/<wbr />Championship Wins
           </span>
         </div>
       </div>
