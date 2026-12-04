@@ -14,6 +14,7 @@ import HomeCategory from "./components/HomeCategory";
 import MatchupLineupSwitcher from "./components/MatchupLineupSwitcher";
 import { buildRecordWatches, buildPlayoffPulse } from "../lib/liveFeatures";
 import { getGibbsRecordWatch } from "../lib/playerRecordWatch";
+import { regularSeasonFinished } from "../lib/regularSeasonFinished";
 import { buildWeekHistory } from "../lib/weekHistory";
 
 export const dynamic = "force-dynamic";
@@ -1644,6 +1645,7 @@ function MatchupCard({
         </div>
       )}
 
+      {matchup.postseasonHighlight && <div className="dp-postseason-stakes">{matchup.postseasonHighlight === "last" ? "LAST PLACE ON THE LINE · Loser finishes 10th" : matchup.placement === 1 ? "CHAMPIONSHIP · Winner takes the title" : "CHAMPIONSHIP BRACKET · Winner advances to the final"}</div>}
       <div className="dp-matchup-versus">
         {sides.map((side, index) => (
           <div
@@ -1710,7 +1712,8 @@ function MatchupCard({
       className={
         "dp-matchup-card " +
         (featured ? "dp-featured-matchup" : "") +
-        (((live && matchup.playoffImplications) || matchup.finaleGame) ? " dp-playoff-implications" : "")
+        (((live && matchup.playoffImplications) || matchup.finaleGame) ? " dp-playoff-implications" : "") +
+        (matchup.postseasonHighlight ? " dp-postseason-highlight dp-postseason-" + matchup.postseasonHighlight : "")
       }
     >
       {live ? (
@@ -1926,6 +1929,7 @@ export default async function Home() {
   const regularSeasonEnd = n(league.regularSeasonMatchupCount) ||
     availableWeeks[availableWeeks.length - 1] || 0;
   const isRegularSeason = regularSeasonEnd > 0 && week <= regularSeasonEnd;
+  const showPlayoffRace = isRegularSeason && !regularSeasonFinished(league);
   const postseasonGames = currentSeasonMatchups.filter(game =>
     n(game.matchup_period) > regularSeasonEnd &&
     (game.is_playoff || game.is_consolation)
@@ -2103,11 +2107,11 @@ export default async function Home() {
   if (gibbsWatch) recordWatches.splice(recordWatches[0]?.kind === "perfection" ? 1 : 0, 0, gibbsWatch);
   // Future weeks deliberately use equal win probabilities. Only this week's
   // live scores and lineup projections affect matchup strength.
-  const playoffOutlook = buildPlayoffPulse(league, week, displayWeek === week ? liveScores : new Map(), true, displayWeek === week ? nflGames : {});
+  const playoffOutlook = showPlayoffRace ? buildPlayoffPulse(league, week, displayWeek === week ? liveScores : new Map(), true, displayWeek === week ? nflGames : {}) : null;
   const playoffPulse = live && displayWeek === week ? playoffOutlook : null;
-  const liveStandings = isRegularSeason && live && displayWeek === week ? buildLiveStandings(standings, regularGames, displayWeek, liveScores, nflGames, n(playoffTeamCount) || PLAYOFF_TEAMS, league.playoffSeedingRule, league.regularSeasonMatchupCount) : null;
-  const divisionRaces = hasTwoDivisions ? buildDivisionRaces(divisionStandings, standings, regularGames, week, league.regularSeasonMatchupCount, liveStandings) : [];
-  const pointsRace = playoffPointsRace(standings, liveStandings, playoffOutlook, currentTeams, statusMap, divisionRaces);
+  const liveStandings = showPlayoffRace && live && displayWeek === week ? buildLiveStandings(standings, regularGames, displayWeek, liveScores, nflGames, n(playoffTeamCount) || PLAYOFF_TEAMS, league.playoffSeedingRule, league.regularSeasonMatchupCount) : null;
+  const divisionRaces = showPlayoffRace && hasTwoDivisions ? buildDivisionRaces(divisionStandings, standings, regularGames, week, league.regularSeasonMatchupCount, liveStandings) : [];
+  const pointsRace = showPlayoffRace ? playoffPointsRace(standings, liveStandings, playoffOutlook, currentTeams, statusMap, divisionRaces) : null;
   const pointsRaceRule = String(league.playoffSeedingRule || "").toUpperCase();
   const pointsDecide = /TOTAL_POINTS|POINTS_FOR|POINTS_SCORED/.test(pointsRaceRule) && !/AGAINST/.test(pointsRaceRule);
 
@@ -2171,7 +2175,7 @@ export default async function Home() {
   );
 
   // One-time 2026 finale: use the confirmed four remaining contenders.
-  const finaleSpotlight = season === 2026 && isRegularSeason &&
+  const finaleSpotlight = season === 2026 && showPlayoffRace &&
     week === regularSeasonEnd && displayWeek === regularSeasonEnd;
   const finaleContenders = new Map([
     ["Reed Bushkuhl", "Reed"],
@@ -2448,8 +2452,9 @@ export default async function Home() {
             teamLive(homeId),
 
           rival,
-          playoffImplications: isRegularSeason && (finaleSpotlight ? finaleGame : isPlayoffRace),
+          playoffImplications: showPlayoffRace && (finaleSpotlight ? finaleGame : isPlayoffRace),
           placement,
+          postseasonHighlight: !isRegularSeason && (postseasonRound === 1 ? (postseasonTitleGame ? "title" : null) : placement === 1 ? "title" : placement === 9 ? "last" : null),
           stageLabel,
           postseasonTitleGame,
           finaleGame,
@@ -2483,6 +2488,7 @@ export default async function Home() {
     : rankedMatchups;
   const playoffMatchups = !isRegularSeason ? rankedMatchups.filter(matchup => matchup.postseasonTitleGame) : [];
   const consolationMatchups = !isRegularSeason ? rankedMatchups.filter(matchup => !matchup.postseasonTitleGame) : [];
+  const championshipSpotlight = postseasonRound >= 2 ? rankedMatchups.filter(matchup => matchup.postseasonHighlight) : [];
 
   // ==================================================
   // HOMEPAGE RENDER
@@ -2529,7 +2535,7 @@ export default async function Home() {
       </header>
 
 
-      <WeeklyImpact impact={weeklyImpact} />
+      {showPlayoffRace && <WeeklyImpact impact={weeklyImpact} />}
 
       {/* ==========================================
           OWNER MAPPING WARNINGS
@@ -2752,7 +2758,7 @@ export default async function Home() {
             </div>}
           </HomeCategory>
         ))}
-        <HomeCategory category="wild-card-race" className="dp-points-race dp-race-disclosure">
+        {showPlayoffRace && <HomeCategory category="wild-card-race" className="dp-points-race dp-race-disclosure">
           <summary className="dp-points-race-heading dp-race-toggle">
             <div>
               <p className="eyebrow">RECORD FIRST · POINTS FOR TIEBREAKER</p>
@@ -2781,7 +2787,7 @@ export default async function Home() {
             </div>
           ) : <p className="dp-points-race-note">No teams remaining in the wild-card race.</p>}
           {pointsRace.fallback && <p className="dp-points-race-note">ESPN's published odds may be used when identifying contenders; 0% and 100% are not mathematical proof.</p>}
-        </HomeCategory>
+        </HomeCategory>}
         {liveStandings?.comparisons.length > 0 && (
           <div className="dp-live-standing-gaps">
             <strong>Live playoff cutline · points-for race</strong>
@@ -2793,17 +2799,17 @@ export default async function Home() {
         )}
         <div className="dp-standings-bottom">
           <p className="dp-standings-note">
-            {liveStandings ? "PF and PA include actual live scores only. W-L and seed are official; projected seeds and playoff spots assume this week’s projected scores hold. Updates with the live scoreboard." : hasTwoDivisions
+            {!showPlayoffRace ? "Final regular-season standings." : liveStandings ? "PF and PA include actual live scores only. W-L and seed are official; projected seeds and playoff spots assume this week’s projected scores hold. Updates with the live scoreboard." : hasTwoDivisions
               ? "Each division leader and the highest-ranked remaining wild cards currently occupy playoff spots. These are not clinched berths."
               : "Current playoff positions are based on ESPN seeding. These are not clinched berths."}
           </p>
 
-          <Link
+          {showPlayoffRace && <Link
             href="/playoff-scenarios"
             className="dp-scenarios-link"
           >
             🏆 {season} Playoff Scenarios ↗
-          </Link>
+          </Link>}
         </div>
       </HomeCategory>
 
@@ -2919,10 +2925,11 @@ export default async function Home() {
       {!isRegularSeason && (
         <>
           {[
-            { category: "postseason-playoffs", title: "Playoff Games", games: playoffMatchups },
-            { category: "postseason-consolation", title: "Consolation Games", games: consolationMatchups }
+            ...(championshipSpotlight.length ? [{ category: "postseason-spotlight", title: "Championship & Last Place", games: championshipSpotlight }] : []),
+            { category: "postseason-playoffs", title: "Playoff Games", games: playoffMatchups.filter(m => !championshipSpotlight.includes(m)) },
+            { category: "postseason-consolation", title: "Consolation Games", games: consolationMatchups.filter(m => !championshipSpotlight.includes(m)) }
           ].map(group => (
-            <section key={group.category} className="section-block" id={group.category === "postseason-playoffs" ? "live-scoreboard" : undefined}>
+            <section key={group.category} className={"section-block" + (group.category === "postseason-spotlight" || (postseasonRound === 1 && group.category === "postseason-playoffs") ? " dp-postseason-priority" : "")} id={group.category === "postseason-playoffs" ? "live-scoreboard" : undefined}>
               <div className="section-heading">
                 <div>
                   <p className="eyebrow">ROUND {postseasonRound} · WEEK {displayWeek}</p>
@@ -3137,6 +3144,12 @@ export default async function Home() {
       ========================================== */}
 
       <style>{`
+        .dp-postseason-priority { padding: 16px; border: 2px solid #a77b29; border-radius: 18px; background: var(--dp-soft); }
+        .dp-postseason-priority .section-heading h2 { font-size: clamp(22px, 3vw, 30px); }
+        .dp-matchup-grid .dp-matchup-card.dp-postseason-highlight { border: 2px solid #a77b29; box-shadow: 0 5px 18px rgba(167,123,41,.18); }
+        .dp-matchup-grid .dp-matchup-card.dp-postseason-last { border-color: #b74848; box-shadow: 0 5px 18px rgba(183,72,72,.16); }
+        .dp-postseason-stakes { padding: 10px 14px; background: #78551c; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .3px; }
+        .dp-postseason-last .dp-postseason-stakes { background: #993939; }
         .dp-gold {
           color: var(--dp-gold);
           font-size: 11px;
