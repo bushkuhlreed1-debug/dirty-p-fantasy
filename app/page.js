@@ -2196,15 +2196,17 @@ export default async function Home() {
       season
   );
 
-  // One-time 2026 finale: use the confirmed four remaining contenders.
-  const finaleSpotlight = season === 2026 && showPlayoffRace &&
-    week === regularSeasonEnd && displayWeek === regularSeasonEnd;
-  const finaleContenders = new Map([
-    ["Reed Bushkuhl", "Reed"],
-    ["Brent Fleischer", "Brent"],
-    ["Edward Wachtel", "Tres"],
-    ["Tyler Guenther", "Tyler"]
-  ]);
+  // Automatically spotlight the unresolved playoff race on the final regular-season week.
+  const finaleSpotlight = showPlayoffRace && week === regularSeasonEnd && displayWeek === regularSeasonEnd;
+  const finaleStatus=new Map((playoffOutlook?.movers||[]).map(o=>[Number(o.ownerId),o.status]));
+  const finaleContenders=new Map(standings.filter(t=>{
+    const status=finaleStatus.get(Number(t.ownerId));
+    if(status)return status!=="Clinched"&&status!=="Eliminated";
+    const espn=currentTeams.find(x=>Number(x.owner_id)===Number(t.ownerId))?.espn_playoff_pct;
+    return espn==null?statusMap.get(t.ownerId)==="Wild Card":Number(espn)>0&&Number(espn)<1;
+  }).map(t=>[t.ownerName,first(t.ownerName)]));
+  const finaleSpots=Math.max(0,(n(playoffTeamCount)||PLAYOFF_TEAMS)-[...finaleStatus.values()].filter(s=>s==="Clinched").length);
+  const finaleLabel=finaleContenders.size>0?finaleContenders.size+" contenders · "+finaleSpots+" open playoff "+(finaleSpots===1?"spot":"spots"):"Final regular-season matchups";
 
   const postseasonRound = !isRegularSeason ? Math.max(1, displayWeek - regularSeasonEnd) : 0;
   const postseasonPlacement = new Map();
@@ -2346,7 +2348,7 @@ export default async function Home() {
         const finaleNote = finaleGame
           ? contendersInGame.map(name => finaleContenders.get(name)).join(" and ") +
             (contendersInGame.length === 1 ? " is" : " are") +
-            " in the race for the final two playoff spots. Final records and standings tiebreakers matter."
+            " in the playoff race. Final records and standings tiebreakers matter."
           : "";
 
         let hype = 0;
@@ -2502,7 +2504,7 @@ export default async function Home() {
       );
 
   const featuredMatchups = !isRegularSeason ? [] : finaleSpotlight
-    ? rankedMatchups.filter(matchup => matchup.finaleGame)
+    ? (rankedMatchups.some(matchup=>matchup.finaleGame)?rankedMatchups.filter(matchup => matchup.finaleGame):rankedMatchups)
     : rankedMatchups.slice(0, 1);
 
   const otherMatchups = isRegularSeason
@@ -2597,7 +2599,7 @@ export default async function Home() {
           <summary className="section-heading dp-home-category-toggle">
             <div>
               <p className="eyebrow">
-                LIVE · WEEK {displayWeek}{finaleSpotlight ? " · FINAL TWO PLAYOFF SPOTS" : ""}
+                LIVE · WEEK {displayWeek}{finaleSpotlight ? " · REGULAR SEASON FINALE" : ""}
               </p>
 
               <h2>
@@ -2648,7 +2650,7 @@ export default async function Home() {
             </div>
 
             <span>
-              {finaleSpotlight ? "4 contenders · 2 playoff spots" : "Featured Fantasy Matchup"}
+              {finaleSpotlight ? finaleLabel : "Featured Fantasy Matchup"}
             </span>
           </summary>
 
