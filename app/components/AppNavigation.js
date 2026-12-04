@@ -6,12 +6,12 @@ import { useEffect, useState } from "react";
 
 const links = [
   { href: "/", label: "Home", icon: "pear" },
-  { href: "/scoreboard", label: "Weekly Payout Winners", mobileLabel: "Payouts", icon: "banknote" },
-  { href: "/owners", label: "Owners", icon: "users" },
+  { href: "/season", label: "Season", icon: "swords" },
   { href: "/goat", label: "GOAT Rankings", mobileLabel: "GOAT", icon: "crown" },
-  { href: "/records", label: "Records", icon: "chart" },
-  { href: "/champions", label: "Champions", icon: "trophy" },
-  { href: "/map", label: "Owner Map", icon: "map" },
+  { href: "/intelligence", label: "Intelligence", mobileLabel: "Intel", icon: "sparkles" },
+  { href: "/owners", label: "Owners", icon: "users" },
+  { href: "/history", label: "History", icon: "chart" },
+  { href: "/scoreboard", label: "Payouts", icon: "banknote" },
   { href: "/notifications", label: "Notifications", mobileLabel: "Alerts", icon: "bell" },
 ];
 
@@ -109,6 +109,7 @@ function NavIcon({ name, size = 21 }) {
       </>
     ),
 
+    sparkles: (<><path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6L12 2Z"/><path d="m20 2 1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"/></>),
     more: (
       <>
         <circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none" />
@@ -135,7 +136,7 @@ export default function AppNavigation() {
   const isActive = (href) =>
     href === "/"
       ? pathname === "/"
-      : pathname === href || pathname.startsWith(`${href}/`);
+      : pathname === href || pathname.startsWith(`${href}/`) || (href === "/history" && ["/records","/champions","/map"].some(p=>pathname===p||pathname.startsWith(p+"/")));
 
   const moreActive = moreLinks.some((link) =>
     isActive(link.href)
