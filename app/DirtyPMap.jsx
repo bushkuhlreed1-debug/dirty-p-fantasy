@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
-const locations = [
+const currentLocations = [
   {
     city: "Houston",
     state: "TX",
@@ -59,7 +59,32 @@ const locations = [
   },
 ];
 
+// Additional city centers from the earlier Dirty P Road Map.
+const pastLocations = [
+  {city:"San Marcos",state:"TX",lat:29.8833,lng:-97.9414},
+  {city:"Kyle",state:"TX",lat:29.9891,lng:-97.8772},
+  {city:"Rosharon",state:"TX",lat:29.3505,lng:-95.4602},
+  {city:"Pearland",state:"TX",lat:29.5636,lng:-95.2860},
+  {city:"West Columbia",state:"TX",lat:29.1439,lng:-95.6452},
+  {city:"College Station",state:"TX",lat:30.6280,lng:-96.3344},
+  {city:"Huntsville",state:"TX",lat:30.7235,lng:-95.5508},
+  {city:"Greenville",state:"TX",lat:33.1384,lng:-96.1108},
+  {city:"Richardson",state:"TX",lat:32.9483,lng:-96.7299},
+  {city:"Fayetteville",state:"AR",lat:36.0626,lng:-94.1574},
+  {city:"Fort Smith",state:"AR",lat:35.3859,lng:-94.3985},
+  {city:"Louisville",state:"KY",lat:38.2527,lng:-85.7585},
+  {city:"Tucson",state:"AZ",lat:32.2226,lng:-110.9747},
+  {city:"Palmdale",state:"CA",lat:34.5794,lng:-118.1165},
+];
+const allLocations = [...currentLocations.map(l=>({...l,current:true})),...pastLocations.map(l=>({...l,current:false}))];
+const modes = [{value:"current",label:"Current"},{value:"all",label:"All-Time"},{value:"past",label:"Past Locations"}];
+const locationsFor = mode => allLocations.filter(l=>mode==="all"||(mode==="current"?l.current:!l.current));
+
 export default function DirtyPMap() {
+  const [mode,setMode] = useState("current");
+  const [ready,setReady] = useState(false);
+  const locations = locationsFor(mode);
+  const markerLayer = useRef(null);
   const mapRef = useRef(null);
   const mapInstance = useRef(null);
 
@@ -148,52 +173,9 @@ export default function DirtyPMap() {
         }
       ).addTo(map);
 
-      const markerIcon = L.divIcon({
-        className: "dirty-p-marker-wrapper",
-
-        html: `
-          <div class="dirty-p-marker">
-            <div class="dirty-p-marker-pulse"></div>
-            <div class="dirty-p-marker-dot"></div>
-          </div>
-        `,
-
-        iconSize: [22, 22],
-        iconAnchor: [11, 11],
-        popupAnchor: [0, -12],
-      });
-
-      locations.forEach((location) => {
-        const marker = L.marker(
-          [
-            location.lat,
-            location.lng,
-          ],
-          {
-            icon: markerIcon,
-          }
-        ).addTo(map);
-
-        marker.bindPopup(`
-          <div class="dirty-p-popup">
-            <strong>
-              ${location.city}, ${location.state}
-            </strong>
-          </div>
-        `);
-      });
-
-      const bounds = L.latLngBounds(
-        locations.map((location) => [
-          location.lat,
-          location.lng,
-        ])
-      );
-
-      map.fitBounds(bounds, {
-        padding: [55, 55],
-        maxZoom: 5,
-      });
+      markerLayer.current = L.layerGroup().addTo(map);
+      map.setView([32.5,-95],4);
+      setReady(true);
 
       resizeTimeout = setTimeout(() => {
         if (mapInstance.current) {
@@ -220,8 +202,34 @@ export default function DirtyPMap() {
         mapInstance.current.remove();
         mapInstance.current = null;
       }
+      markerLayer.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (!ready || !mapInstance.current || !markerLayer.current || !window.L) return;
+    const L = window.L, map = mapInstance.current, layer = markerLayer.current;
+    const shown = locationsFor(mode);
+    layer.clearLayers();
+    for (const location of shown) {
+      const icon = L.divIcon({
+        className:"dirty-p-marker-wrapper",
+        html:location.current
+          ? '<div class="dirty-p-marker"><div class="dirty-p-marker-pulse"></div><div class="dirty-p-marker-dot"></div></div>'
+          : '<div style="height:15px;width:15px;background:#bc9450;border:2px solid #fff;border-radius:50%;box-shadow:0 1px 5px #0005;margin:3px;"></div>',
+        iconSize:[22,22],iconAnchor:[11,11],popupAnchor:[0,-12],
+      });
+      const marker = L.marker([location.lat,location.lng],{icon,title:location.city+", "+location.state}).addTo(layer);
+      const popup = document.createElement("div");
+      const name = document.createElement("strong");
+      name.textContent = location.city+", "+location.state;
+      const status = document.createElement("div");
+      status.textContent = location.current?"Current league location":"Historical league location";
+      popup.append(name,status);
+      marker.bindPopup(popup);
+    }
+    if (shown.length) map.fitBounds(L.latLngBounds(shown.map(l=>[l.lat,l.lng])),{padding:[42,42],maxZoom:5});
+  }, [mode,ready]);
 
   const stateCount = new Set(
     locations.map((location) => location.state)
@@ -239,12 +247,11 @@ export default function DirtyPMap() {
           </p>
 
           <h2>
-            Where the League Lives
+            {mode==="current"?"Where the League Lives":mode==="all"?"The Dirty P Road Map":"Where We’ve Lived"}
           </h2>
 
           <p className="dirty-p-map-subtitle">
-            Dirty P currently spans Texas,
-            North Carolina and Delaware.
+            {mode==="current"?"Dirty P currently spans Texas, North Carolina and Delaware.":"Explore the league’s city-level footprint over the years."}
           </p>
 
         </div>
@@ -275,6 +282,13 @@ export default function DirtyPMap() {
 
       </div>
 
+      <div className="dp-map-view-switch" role="group" aria-label="Map view">
+        {modes.map(item=><button type="button" key={item.value} aria-pressed={mode===item.value} onClick={()=>setMode(item.value)}>{item.label}</button>)}
+      </div>
+      <div className="dp-map-legend">
+        {mode!=="past"&&<span><i className="dp-map-current-dot"/>Current</span>}
+        {mode!=="current"&&<span><i className="dp-map-past-dot"/>Past location</span>}
+      </div>
       <div className="dirty-p-real-map">
 
         <div
@@ -287,7 +301,7 @@ export default function DirtyPMap() {
       <div className="dirty-p-map-footer">
 
         <span>
-          Current league footprint
+          {mode==="current"?"Current league footprint":"Historical cities · city centers only"}
         </span>
 
         <strong>
@@ -296,6 +310,18 @@ export default function DirtyPMap() {
 
       </div>
 
+      {mode!=="current"&&<p className="dp-map-archive-note">Virginia is also part of the historical footprint, but its city has not been confirmed. Owner assignments and years are not shown until verified.</p>}
+      <style>{`
+        .dp-map-view-switch{display:flex;gap:6px;margin:12px 0;flex-wrap:wrap;}
+        .dp-map-view-switch button{flex:1;min-width:0;border:1px solid var(--dp-line);border-radius:8px;background:var(--dp-white);color:var(--dp-ink);padding:10px 6px;font:inherit;font-size:12px;font-weight:750;cursor:pointer;}
+        .dp-map-view-switch button[aria-pressed="true"]{background:#2d573b;color:#fff;border-color:#2d573b;}
+        .dp-map-legend{display:flex;gap:15px;flex-wrap:wrap;font-size:12px;color:var(--dp-muted);margin:0 0 10px;}
+        .dp-map-legend span{display:flex;align-items:center;gap:6px;}
+        .dp-map-legend i{width:10px;height:10px;border-radius:50%;display:inline-block;}
+        .dp-map-current-dot{background:#487653;}
+        .dp-map-past-dot{background:#bc9450;}
+        .dp-map-archive-note{font-size:12px;color:var(--dp-muted);line-height:1.5;margin:10px 0 0;}
+      `}</style>
     </section>
   );
 }
