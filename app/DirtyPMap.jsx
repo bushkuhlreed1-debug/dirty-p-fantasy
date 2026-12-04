@@ -63,6 +63,7 @@ const currentLocations = [
 const pastLocations = [
   {city:"San Marcos",state:"TX",lat:29.8833,lng:-97.9414},
   {city:"Kyle",state:"TX",lat:29.9891,lng:-97.8772},
+  {city:"Montgomery",state:"TX",lat:30.3926,lng:-95.6974},
   {city:"Rosharon",state:"TX",lat:29.3505,lng:-95.4602},
   {city:"Pearland",state:"TX",lat:29.5636,lng:-95.2860},
   {city:"Friendswood",state:"TX",lat:29.5294,lng:-95.2010},
@@ -79,10 +80,11 @@ const pastLocations = [
 ];
 // Confirmed former residents; dates and current residents are not inferred.
 const formerResidents = {
+  "Montgomery, TX": ["Jacob"],
   "San Marcos, TX": ["Devin", "Tres"],
   "Rosharon, TX": ["Reed", "Tyler"],
   "Friendswood, TX": ["Devin"],
-  "Pearland, TX": ["Every owner who has played in the league except Val and Matt"],
+
   "Richardson, TX": [
     "David"
   ],
@@ -123,14 +125,25 @@ const formerResidents = {
     "Jacob"
   ]
 };
-const allLocations = [...currentLocations.map(l=>({...l,current:true})),...pastLocations.map(l=>({...l,current:false}))].map(l=>({...l,formerResidents:formerResidents[l.city+", "+l.state]||[]}));
+const currentResidents = {"New Braunfels, TX":["Reed"]};
+// Include the archive roster and the separately supplied nickname Tres, pending alias confirmation.
+const ownerOptions = ["Austin","Brent","Cody","David","Devin","Edward","Grant","Jacob","Matt","Reed","Ryan","Spencer","Thomas","Tres","Tyler","Val"].sort();
+const allLocations = [...currentLocations.map(l=>({...l,current:true})),...pastLocations.map(l=>({...l,current:false}))].map(l=>{
+  const key=l.city+", "+l.state;
+  return {...l,currentResidents:currentResidents[key]||[],formerResidents:key==="Pearland, TX"?ownerOptions.filter(n=>n!=="Val"&&n!=="Matt"):formerResidents[key]||[]};
+});
 const modes = [{value:"current",label:"Current"},{value:"all",label:"All-Time"},{value:"past",label:"Past Locations"}];
-const locationsFor = mode => allLocations.filter(l=>mode==="all"||(mode==="current"?l.current:(!l.current||l.formerResidents.length>0)));
+const locationsFor = (mode,owner="") => allLocations.filter(l=>{
+  const hasCurrent=owner?l.currentResidents.includes(owner):l.current;
+  const hasPast=owner?l.formerResidents.includes(owner):(!l.current||l.formerResidents.length>0);
+  return mode==="current"?hasCurrent:mode==="past"?hasPast:hasCurrent||hasPast;
+});
 
 export default function DirtyPMap() {
   const [mode,setMode] = useState("current");
   const [ready,setReady] = useState(false);
-  const locations = locationsFor(mode);
+  const [owner,setOwner] = useState("");
+  const locations = locationsFor(mode,owner);
   const markerLayer = useRef(null);
   const mapRef = useRef(null);
   const mapInstance = useRef(null);
@@ -256,12 +269,12 @@ export default function DirtyPMap() {
   useEffect(() => {
     if (!ready || !mapInstance.current || !markerLayer.current || !window.L) return;
     const L = window.L, map = mapInstance.current, layer = markerLayer.current;
-    const shown = locationsFor(mode);
+    const shown = locationsFor(mode,owner);
     layer.clearLayers();
     for (const location of shown) {
       const icon = L.divIcon({
         className:"dirty-p-marker-wrapper",
-        html:location.current && mode!=="past"
+        html:(owner?location.currentResidents.includes(owner):location.current) && mode!=="past"
           ? '<div class="dirty-p-marker"><div class="dirty-p-marker-pulse"></div><div class="dirty-p-marker-dot"></div></div>'
           : '<div style="height:15px;width:15px;background:#bc9450;border:2px solid #fff;border-radius:50%;box-shadow:0 1px 5px #0005;margin:3px;"></div>',
         iconSize:[22,22],iconAnchor:[11,11],popupAnchor:[0,-12],
@@ -273,16 +286,23 @@ export default function DirtyPMap() {
       const status = document.createElement("div");
       status.textContent = location.current?(mode==="past"?"Historical residence · also a current league location":"Current league location"):"Historical league location";
       popup.append(name,status);
-      if (location.formerResidents.length && mode!=="current") {
-        const residents = document.createElement("div");
-        residents.style.marginTop = "6px";
-        residents.textContent = "Former residents: "+location.formerResidents.join(", ");
-        popup.append(residents);
+      for(const [label,names,empty] of [
+        ["Current residents",location.currentResidents,location.current?"Not assigned yet":"None recorded"],
+        ["Former residents during league tenure",location.formerResidents,"None recorded"],
+      ]){
+        const section=document.createElement("div");
+        section.style.marginTop="8px";
+        const heading=document.createElement("strong");
+        heading.textContent=label;
+        const values=document.createElement("div");
+        values.textContent=location.city==="Pearland"&&label.startsWith("Former")?"Everyone who has played except Val and Matt":names.join(", ")||empty;
+        section.append(heading,values);
+        popup.append(section);
       }
       marker.bindPopup(popup);
     }
-    if (shown.length) map.fitBounds(L.latLngBounds(shown.map(l=>[l.lat,l.lng])),{padding:[42,42],maxZoom:5});
-  }, [mode,ready]);
+    if (shown.length) map.fitBounds(L.latLngBounds(shown.map(l=>[l.lat,l.lng])),{padding:[42,42],maxZoom:shown.length===1?9:5});
+  }, [mode,owner,ready]);
 
   const stateCount = new Set(
     locations.map((location) => location.state)
@@ -335,6 +355,13 @@ export default function DirtyPMap() {
 
       </div>
 
+      <label className="dp-map-owner-filter">
+        <span>Filter by owner</span>
+        <select value={owner} onChange={e=>{setOwner(e.target.value);if(e.target.value)setMode("all");}}>
+          <option value="">All owners</option>
+          {ownerOptions.map(name=><option key={name} value={name}>{name}</option>)}
+        </select>
+      </label>
       <div className="dp-map-view-switch" role="group" aria-label="Map view">
         {modes.map(item=><button type="button" key={item.value} aria-pressed={mode===item.value} onClick={()=>setMode(item.value)}>{item.label}</button>)}
       </div>
@@ -363,8 +390,18 @@ export default function DirtyPMap() {
 
       </div>
 
-      {mode!=="current"&&<p className="dp-map-archive-note">Virginia is also part of the historical footprint, but its city has not been confirmed. Confirmed former residents appear when you tap a city in All-Time or Past Locations. Residence years have not been confirmed.</p>}
+      {owner&&<div className="dp-map-owner-history">
+        <strong>{owner} · {locations.length} known {locations.length===1?"city":"cities"}</strong>
+        {locations.length?locations.map(l=><div key={l.city+", "+l.state}><span>{l.city}, {l.state}</span><small>{l.currentResidents.includes(owner)?"Current":"Former"}</small></div>):<p>No confirmed locations in this view yet.</p>}
+      </div>}
+      <p className="dp-map-archive-note">Tap any pin to see current and former residents. Current owner assignments and residence years are incomplete. Virginia’s city is not confirmed.</p>
       <style>{`
+        .dp-map-owner-filter{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:750;color:var(--dp-ink);margin:12px 0;}
+        .dp-map-owner-filter select{width:100%;padding:10px;border:1px solid var(--dp-line);border-radius:8px;background:var(--dp-raised);color:var(--dp-ink);font:inherit;font-size:16px;}
+        .dp-map-owner-history{margin:12px 0;border:1px solid var(--dp-line);border-radius:10px;padding:12px;font-size:13px;}
+        .dp-map-owner-history>div{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--dp-line);padding:8px 0;}
+        .dp-map-owner-history>strong{display:block;margin-bottom:8px;}
+        .dp-map-owner-history small{color:var(--dp-muted);}
         .dp-map-view-switch{display:flex;gap:6px;margin:12px 0;flex-wrap:wrap;}
         .dp-map-view-switch button{flex:1;min-width:0;border:1px solid var(--dp-line);border-radius:8px;background:var(--dp-white);color:var(--dp-ink);padding:10px 6px;font:inherit;font-size:12px;font-weight:750;cursor:pointer;}
         .dp-map-view-switch button[aria-pressed="true"]{background:#2d573b;color:#fff;border-color:#2d573b;}
