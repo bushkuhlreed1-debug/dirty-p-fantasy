@@ -49,8 +49,8 @@ function promptPool(data,stocks){
   if(streak(5))add("peak","What was "+owner.name+"'s best five-year stretch?");
   if(data.games.some(g=>g.home===owner.id||g.away===owner.id))add("luck","How much schedule luck has "+owner.name+" had?");
   if(rows.some(r=>r.playoffs||r.finals||r.title))add("conversion","What is "+owner.name+"'s career playoff conversion rate?");
-  if(rows.length>=2)add("drought","What is "+owner.name+"'s championship appearance drought?");
-  if(stocks.some(s=>s.id===owner.id))add("stock","What is "+owner.name+"'s current franchise trend?");
+  if(rows.length>=2&&owner.active)add("drought","What is "+owner.name+"'s championship appearance drought?");
+  if(stocks.some(s=>s.id===owner.id&&s.active))add("stock","What is "+owner.name+"'s current franchise trend?");
  }
  const pairs=new Map();
  for(const g of data.games){

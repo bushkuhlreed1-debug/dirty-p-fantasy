@@ -1,3 +1,4 @@
+import {ownerSeasonCutoff} from "../../../lib/ownerParticipation";
 import { careerMilestones } from "../../../lib/careerMilestones";
 import {buildFranchiseEras} from "../../../lib/legacyFeatures";
 import {FranchiseEras} from "../../components/LegacyFeatures";
@@ -576,6 +577,11 @@ export default async function OwnerProfile({ params }) {
   // OWNER LOOKUP
   // ====================================================
 
+  const participationEnd=ownerSeasonCutoff(owner.name);
+  historicalSeasonResults=historicalSeasonResults.filter(r=>Number(r.season_year)<=participationEnd&&(Number(r.wins||0)+Number(r.losses||0)+Number(r.ties||0)>0));
+  historicalGames=historicalGames.filter(g=>Number(g.season_year)<=participationEnd);
+  teamHistory=teamHistory.filter(r=>Number(r.season_year)<=participationEnd);
+  allFranchiseTeam=allFranchiseTeam.filter(r=>Number(r.season_year)<=participationEnd);
   const ownerMap = new Map(
     allOwners.map((item) => [
       Number(item.id),
@@ -725,7 +731,7 @@ export default async function OwnerProfile({ params }) {
     currentTeam?.teamName ||
     owner.current_team_name;
 
-  if (liveTeamName) {
+  if (currentTeam && liveTeamName) {
     teamByYear.set(
       Number(currentSeason),
       liveTeamName
