@@ -1,0 +1,24 @@
+import Link from "next/link";
+
+function Sparkline({history}) {
+  if(history.length<2)return <span style={{fontSize:11,color:"var(--dp-muted)"}}>New</span>;
+  const pts=history.map((p,i)=>(3+i*94/(history.length-1))+","+(38-p.value*.35)).join(" ");
+  return <svg viewBox="0 0 100 42" width="98" height="42" role="img" aria-label={history.map(p=>p.year+": "+p.value).join(", ")}><path d="M3 20H97" stroke="var(--dp-line)" strokeDasharray="3 3"/><polyline points={pts} fill="none" stroke={history.at(-1).value>=history[0].value?"#24743e":"#b74848"} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round"/></svg>;
+}
+export default function FranchiseStock({stocks,compact=false}) {
+  const active=stocks.filter(s=>s.active);
+  const movers=active.filter(s=>s.change!==null).sort((a,b)=>Math.abs(b.change)-Math.abs(a.change));
+  const list=compact?(movers.length?movers:active).slice(0,3):active;
+  return <section id="franchise-stock" className="section-block" style={{marginTop:20}}>
+    <div className="section-heading"><div><p className="eyebrow">FRANCHISE MOMENTUM</p><h2>Franchise Stock Market</h2></div>{compact&&<Link href="/goat#franchise-stock">Full market →</Link>}</div>
+    <article className="dp-panel" style={{padding:"8px 16px"}}>
+    {list.length?list.map((s,i)=><details key={s.id} style={{borderBottom:"1px solid var(--dp-line)",padding:"11px 0"}}>
+      <summary style={{listStyle:"none",cursor:"pointer",display:"grid",gridTemplateColumns:"minmax(0,1fr) 100px 65px",alignItems:"center",gap:8}}>
+      <div><strong>{!compact&&i+1+". "}{s.name}</strong><div style={{fontSize:12,color:s.change>0?"#24743e":s.change<0?"#b74848":"var(--dp-muted)"}}>{s.change===null?"New":(s.change>0?"+":"")+s.change.toFixed(1)+" vs. prior season"}</div></div>
+      <Sparkline history={s.history}/><strong style={{fontSize:22,textAlign:"right"}}>{s.value.toFixed(1)}</strong></summary>
+      <div style={{padding:"8px 0",fontSize:13}}>{s.components.map(c=><div key={c.label} style={{display:"flex",justifyContent:"space-between",padding:"5px 0"}}><span>{c.label}</span><strong>{c.value.toFixed(1)}</strong></div>)}<Link href={"/owners/"+s.id}>Owner profile →</Link></div>
+    </details>):<p>Not enough completed season results yet.</p>}
+    {!compact&&<><p style={{fontSize:12,color:"var(--dp-muted)",lineHeight:1.6}}>Index 0–100: current win rate (30%), prior three played seasons' win rate (25%), prior playoff results (20%), current scoring percentile (15%), improvement vs. prior seasons (10%). Missing inputs are excluded and remaining weights normalized. Change compares the current season to the previous played season's closing index; current-season numbers are provisional. Not GOAT points.</p>
+      <details style={{margin:"12px 0"}}><summary>Former franchises ({stocks.filter(s=>!s.active).length})</summary>{stocks.filter(s=>!s.active).map(s=><div key={s.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,padding:"8px 0",borderBottom:"1px solid var(--dp-line)"}}><Link href={"/owners/"+s.id}>{s.name}</Link><Sparkline history={s.history}/><span>{s.value.toFixed(1)} · {s.year}</span></div>)}</details></>}
+    </article></section>;
+}
