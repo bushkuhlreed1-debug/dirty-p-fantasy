@@ -2571,8 +2571,6 @@ export default async function Home() {
         </section>
       )}
 
-      {showPlayoffRace && <WeeklyImpact impact={weeklyImpact} />}
-
       {/* ==========================================
           OWNER MAPPING WARNINGS
       ========================================== */}
@@ -2598,11 +2596,173 @@ export default async function Home() {
         </section>
       )}
 
+      {completedChampion && <HomeCategory category="season-recap" defaultOpen preferenceScope="home-offseason" className="section-block"><summary className="section-heading dp-home-category-toggle"><div><p className="eyebrow">{season} SEASON COMPLETE</p><h2>Season in Review</h2></div></summary><div className="dp-season-review-links"><Link href="/goat#season-ranking-review">GOAT ranking changes →</Link><Link href="/champions">Championship history →</Link><Link href="/records">Season records →</Link><Link href="/scoreboard">Weekly payout winners →</Link></div></HomeCategory>}
+
+      {/* ==========================================
+          LIVE SCOREBOARD
+      ========================================== */}
+
+      {!isRegularSeason && (
+        <>
+          {[
+            ...(championshipSpotlight.length ? [{ category: "postseason-spotlight", title: "Championship & Last Place", games: championshipSpotlight }] : []),
+            { category: "postseason-playoffs", title: "Playoff Games", games: playoffMatchups.filter(m => !championshipSpotlight.includes(m)) },
+            { category: "postseason-consolation", title: "Consolation Games", games: consolationMatchups.filter(m => !championshipSpotlight.includes(m)) }
+          ].map(group => (
+            <HomeCategory key={group.category} category={group.category} preferenceScope={completedChampion ? "home-offseason" : "home-round-"+postseasonRound} defaultOpen={!completedChampion && (group.category === "postseason-spotlight" || (postseasonRound === 1 && group.category === "postseason-playoffs"))} className={"section-block" + (group.category === "postseason-spotlight" || (postseasonRound === 1 && group.category === "postseason-playoffs") ? " dp-postseason-priority" : "")} id={group.category === "postseason-playoffs" ? "live-scoreboard" : undefined}>
+              <summary className="section-heading dp-home-category-toggle">
+                <div>
+                  <p className="eyebrow">ROUND {postseasonRound} · WEEK {displayWeek}</p>
+                  <h2>{group.title}</h2>
+                </div>
+                <span>{completedChampion ? "Final results" : live ? "Live scores · Player lineups" : "Matchup previews"}</span>
+              </summary>
+              {group.games.length ? (
+                <div className={"dp-matchup-grid" + (live ? " dp-live-matchup-grid" : "")}>
+                  {group.games.map(matchup => (
+                    <MatchupCard key={pairKey(matchup.game)} matchup={matchup}
+                      live={live} nflGames={nflGames} playerBoxScores={playerBoxScores} />
+                  ))}
+                </div>
+              ) : (
+                <div className="dp-empty">Matchups will appear when ESPN publishes the bracket for this round.</div>
+              )}
+              {group.category === "postseason-playoffs" && (
+                <div className="page-nav"><Link href="/scoreboard">Weekly payout winners →</Link></div>
+              )}
+            </HomeCategory>
+          ))}
+        </>
+      )}
+
+      {live && isRegularSeason && (
+        <HomeCategory category="scoreboard" defaultOpen className="section-block">
+          <summary className="section-heading dp-home-category-toggle">
+            <div>
+              <p className="eyebrow">
+                LIVE · WEEK {displayWeek}{finaleSpotlight ? " · FINAL TWO PLAYOFF SPOTS" : ""}
+              </p>
+
+              <h2>
+                Week {displayWeek} Scoreboard
+              </h2>
+            </div>
+
+            <span>
+              {scoreboardRefresh.intervalMs === 30000 ? "Refreshes every 30 seconds" : "Refreshes less often between games"}
+            </span>
+          </summary>
+
+          <div className="page-nav" id="live-scoreboard"><Link href="/scoreboard">Weekly payout winners →</Link></div>
+
+          <div className="dp-matchup-grid dp-live-matchup-grid">
+            {rankedMatchups.map(
+              matchup => (
+                <MatchupCard
+                  key={
+                    pairKey(matchup.game)
+                  }
+                  matchup={matchup}
+                  nflGames={nflGames}
+                  playerBoxScores={playerBoxScores}
+                  live
+                />
+              )
+            )}
+          </div>
+        </HomeCategory>
+      )}
+
+      {/* ==========================================
+          GAME OF THE WEEK
+      ========================================== */}
+
+      {pregame && isRegularSeason && (
+        <HomeCategory category="featured-matchup" defaultOpen className="section-block">
+          <summary className="section-heading dp-home-category-toggle">
+            <div>
+              <p className="eyebrow">
+                WEEK {displayWeek} {finaleSpotlight ? "· REGULAR SEASON FINALE" : "SPOTLIGHT"}
+              </p>
+
+              <h2>
+                {finaleSpotlight ? "Games to Watch" : "Game of the Week"}
+              </h2>
+            </div>
+
+            <span>
+              {finaleSpotlight ? "4 contenders · 2 playoff spots" : "Featured Fantasy Matchup"}
+            </span>
+          </summary>
+
+          {featuredMatchups.length ? (
+            finaleSpotlight ? (
+              <div className="dp-matchup-grid">
+                {featuredMatchups.map(matchup => (
+                  <MatchupCard key={pairKey(matchup.game)} matchup={matchup} featured />
+                ))}
+              </div>
+            ) : (
+              <MatchupCard matchup={featuredMatchups[0]} featured />
+            )
+          ) : (
+            <div className="dp-empty">
+              {finaleSpotlight ? "Playoff-race matchups" : "Game of the Week"} will appear when the schedule is available.
+            </div>
+          )}
+        </HomeCategory>
+      )}
+
+      {/* ==========================================
+          MATCHUP PREVIEWS
+      ========================================== */}
+
+      {pregame && isRegularSeason && (
+        <HomeCategory category="matchup-previews" className="section-block">
+          <summary className="section-heading dp-home-category-toggle">
+            <div>
+              <p className="eyebrow">
+                WEEK {displayWeek}
+              </p>
+
+              <h2>
+                Matchup Previews
+              </h2>
+            </div>
+
+            <span>
+              Players to Watch · Head-to-Head
+            </span>
+          </summary>
+
+          {otherMatchups.length ? (
+            <div className="dp-matchup-grid">
+              {otherMatchups.map(
+                matchup => (
+                  <MatchupCard
+                    key={
+                      pairKey(matchup.game)
+                    }
+                    matchup={matchup}
+                  />
+                )
+              )}
+            </div>
+          ) : (
+            <div className="dp-empty">
+              Additional previews will
+              appear when the weekly
+              schedule is available.
+            </div>
+          )}
+        </HomeCategory>
+      )}
+
       {/* ==========================================
           TWO-DIVISION STANDINGS
       ========================================== */}
 
-      <HomeCategory category="standings" className="section-block">
+      <HomeCategory category="standings" preferenceScope={showPlayoffRace ? "home" : "home-postseason"} defaultOpen={showPlayoffRace} className="section-block">
         <summary className="section-heading dp-home-category-toggle">
           <div>
             <p className="eyebrow">
@@ -2610,7 +2770,7 @@ export default async function Home() {
             </p>
 
             <h2>
-              Current Standings
+              {showPlayoffRace ? "Current Standings" : "Final Regular-Season Standings"}
             </h2>
           </div>
 
@@ -2850,58 +3010,6 @@ export default async function Home() {
       </HomeCategory>
 
       {/* ==========================================
-          AUTOMATIC WEEKLY RECAP
-      ========================================== */}
-
-      {showRecap && (
-        <AroundTheLeague
-          recap={recap}
-        />
-      )}
-
-      {/* ==========================================
-          LIVE RECORD WATCH
-      ========================================== */}
-
-      {recordWatches.length > 0 && (
-        <HomeCategory category="record-watch" className="section-block dp-live-feature-section">
-          <summary className="section-heading dp-home-category-toggle">
-            <div><p className="eyebrow">LEAGUE HISTORY · LIVE</p><h2>Live Record Watch</h2></div>
-            <Link href="/records">All records →</Link>
-          </summary>
-          <div className="dp-live-record-grid">
-            {recordWatches.map((watch, index) => (
-              <div className="dp-live-record-card" key={watch.kind + "-" + index}>
-                <div className="dp-live-feature-eyebrow">🔥 {watch.label}</div>
-                <strong>{watch.title}</strong>
-                <p>{watch.description}</p>
-                <div className="dp-record-numbers">
-                  <b>{watch.current.toFixed(watch.unit === "wins" ? 0 : 1)}</b>
-                  <small>{watch.targetLabel || "Archive record"} {watch.record.toFixed(watch.unit === "wins" ? 0 : 1)}</small>
-                </div>
-                <div className="dp-record-progress" role="meter"
-                  aria-label={watch.label}
-                  aria-valuemin={0} aria-valuemax={watch.record}
-                  aria-valuenow={Math.min(watch.current, watch.record)}>
-                  <span style={{ width: Math.min(100, 100 * watch.current / Math.max(watch.record,1)) + "%" }}/>
-                </div>
-                <div className="dp-record-distance">
-                  {watch.status || (watch.surpassed
-                    ? (watch.final ? "New record in the archive!" : "Above the record mark — pending final score")
-                    : watch.distance === 0
-                      ? (watch.final ? "Archive record tied!" : "At the record mark")
-                      : watch.distance.toFixed(watch.unit === "wins" ? 0 : 1) + (watch.unit === "wins" ? " wins" : " points") + " to tie the record")}
-                </div>
-              </div>
-            ))}
-          </div>
-          <small className="dp-feature-disclaimer">
-            Team records use the historical regular-season archive. The all-time player scoring watch compares actual current regular-season starting-lineup points with the highest archived player-season total across all positions; older player totals may include different scoring periods. Live scores can change until final.
-          </small>
-        </HomeCategory>
-      )}
-
-      {/* ==========================================
           LIVE PLAYOFF PULSE
       ========================================== */}
 
@@ -2955,163 +3063,57 @@ export default async function Home() {
       )}
 
       {/* ==========================================
-          LIVE SCOREBOARD
+          LIVE RECORD WATCH
       ========================================== */}
 
-      {!isRegularSeason && (
-        <>
-          {[
-            ...(championshipSpotlight.length ? [{ category: "postseason-spotlight", title: "Championship & Last Place", games: championshipSpotlight }] : []),
-            { category: "postseason-playoffs", title: "Playoff Games", games: playoffMatchups.filter(m => !championshipSpotlight.includes(m)) },
-            { category: "postseason-consolation", title: "Consolation Games", games: consolationMatchups.filter(m => !championshipSpotlight.includes(m)) }
-          ].map(group => (
-            <section key={group.category} className={"section-block" + (group.category === "postseason-spotlight" || (postseasonRound === 1 && group.category === "postseason-playoffs") ? " dp-postseason-priority" : "")} id={group.category === "postseason-playoffs" ? "live-scoreboard" : undefined}>
-              <div className="section-heading">
-                <div>
-                  <p className="eyebrow">ROUND {postseasonRound} · WEEK {displayWeek}</p>
-                  <h2>{group.title}</h2>
-                </div>
-                <span>{live ? "Live scores · Player lineups" : "Matchup previews"}</span>
-              </div>
-              {group.games.length ? (
-                <div className={"dp-matchup-grid" + (live ? " dp-live-matchup-grid" : "")}>
-                  {group.games.map(matchup => (
-                    <MatchupCard key={pairKey(matchup.game)} matchup={matchup}
-                      live={live} nflGames={nflGames} playerBoxScores={playerBoxScores} />
-                  ))}
-                </div>
-              ) : (
-                <div className="dp-empty">Matchups will appear when ESPN publishes the bracket for this round.</div>
-              )}
-              {group.category === "postseason-playoffs" && (
-                <div className="page-nav"><Link href="/scoreboard">Weekly payout winners →</Link></div>
-              )}
-            </section>
-          ))}
-        </>
-      )}
-
-      {live && isRegularSeason && (
-        <HomeCategory category="scoreboard" className="section-block">
+      {!completedChampion && recordWatches.length > 0 && (
+        <HomeCategory category="record-watch" className="section-block dp-live-feature-section">
           <summary className="section-heading dp-home-category-toggle">
-            <div>
-              <p className="eyebrow">
-                LIVE · WEEK {displayWeek}{finaleSpotlight ? " · FINAL TWO PLAYOFF SPOTS" : ""}
-              </p>
-
-              <h2>
-                Week {displayWeek} Scoreboard
-              </h2>
-            </div>
-
-            <span>
-              {scoreboardRefresh.intervalMs === 30000 ? "Refreshes every 30 seconds" : "Refreshes less often between games"}
-            </span>
+            <div><p className="eyebrow">LEAGUE HISTORY · LIVE</p><h2>Live Record Watch</h2></div>
+            <Link href="/records">All records →</Link>
           </summary>
-
-          <div className="page-nav" id="live-scoreboard"><Link href="/scoreboard">Weekly payout winners →</Link></div>
-
-          <div className="dp-matchup-grid dp-live-matchup-grid">
-            {rankedMatchups.map(
-              matchup => (
-                <MatchupCard
-                  key={
-                    pairKey(matchup.game)
-                  }
-                  matchup={matchup}
-                  nflGames={nflGames}
-                  playerBoxScores={playerBoxScores}
-                  live
-                />
-              )
-            )}
+          <div className="dp-live-record-grid">
+            {recordWatches.map((watch, index) => (
+              <div className="dp-live-record-card" key={watch.kind + "-" + index}>
+                <div className="dp-live-feature-eyebrow">🔥 {watch.label}</div>
+                <strong>{watch.title}</strong>
+                <p>{watch.description}</p>
+                <div className="dp-record-numbers">
+                  <b>{watch.current.toFixed(watch.unit === "wins" ? 0 : 1)}</b>
+                  <small>{watch.targetLabel || "Archive record"} {watch.record.toFixed(watch.unit === "wins" ? 0 : 1)}</small>
+                </div>
+                <div className="dp-record-progress" role="meter"
+                  aria-label={watch.label}
+                  aria-valuemin={0} aria-valuemax={watch.record}
+                  aria-valuenow={Math.min(watch.current, watch.record)}>
+                  <span style={{ width: Math.min(100, 100 * watch.current / Math.max(watch.record,1)) + "%" }}/>
+                </div>
+                <div className="dp-record-distance">
+                  {watch.status || (watch.surpassed
+                    ? (watch.final ? "New record in the archive!" : "Above the record mark — pending final score")
+                    : watch.distance === 0
+                      ? (watch.final ? "Archive record tied!" : "At the record mark")
+                      : watch.distance.toFixed(watch.unit === "wins" ? 0 : 1) + (watch.unit === "wins" ? " wins" : " points") + " to tie the record")}
+                </div>
+              </div>
+            ))}
           </div>
+          <small className="dp-feature-disclaimer">
+            Team records use the historical regular-season archive. The all-time player scoring watch compares actual current regular-season starting-lineup points with the highest archived player-season total across all positions; older player totals may include different scoring periods. Live scores can change until final.
+          </small>
         </HomeCategory>
       )}
 
-      {/* ==========================================
-          GAME OF THE WEEK
-      ========================================== */}
-
-      {pregame && isRegularSeason && (
-        <HomeCategory category="featured-matchup" className="section-block">
-          <summary className="section-heading dp-home-category-toggle">
-            <div>
-              <p className="eyebrow">
-                WEEK {displayWeek} {finaleSpotlight ? "· REGULAR SEASON FINALE" : "SPOTLIGHT"}
-              </p>
-
-              <h2>
-                {finaleSpotlight ? "Games to Watch" : "Game of the Week"}
-              </h2>
-            </div>
-
-            <span>
-              {finaleSpotlight ? "4 contenders · 2 playoff spots" : "Featured Fantasy Matchup"}
-            </span>
-          </summary>
-
-          {featuredMatchups.length ? (
-            finaleSpotlight ? (
-              <div className="dp-matchup-grid">
-                {featuredMatchups.map(matchup => (
-                  <MatchupCard key={pairKey(matchup.game)} matchup={matchup} featured />
-                ))}
-              </div>
-            ) : (
-              <MatchupCard matchup={featuredMatchups[0]} featured />
-            )
-          ) : (
-            <div className="dp-empty">
-              {finaleSpotlight ? "Playoff-race matchups" : "Game of the Week"} will appear when the schedule is available.
-            </div>
-          )}
-        </HomeCategory>
-      )}
+      {showPlayoffRace && <WeeklyImpact impact={weeklyImpact} />}
 
       {/* ==========================================
-          MATCHUP PREVIEWS
+          AUTOMATIC WEEKLY RECAP
       ========================================== */}
 
-      {pregame && isRegularSeason && (
-        <HomeCategory category="matchup-previews" className="section-block">
-          <summary className="section-heading dp-home-category-toggle">
-            <div>
-              <p className="eyebrow">
-                WEEK {displayWeek}
-              </p>
-
-              <h2>
-                Matchup Previews
-              </h2>
-            </div>
-
-            <span>
-              Players to Watch · Head-to-Head
-            </span>
-          </summary>
-
-          {otherMatchups.length ? (
-            <div className="dp-matchup-grid">
-              {otherMatchups.map(
-                matchup => (
-                  <MatchupCard
-                    key={
-                      pairKey(matchup.game)
-                    }
-                    matchup={matchup}
-                  />
-                )
-              )}
-            </div>
-          ) : (
-            <div className="dp-empty">
-              Additional previews will
-              appear when the weekly
-              schedule is available.
-            </div>
-          )}
-        </HomeCategory>
+      {showRecap && (
+        <AroundTheLeague
+          recap={recap}
+        />
       )}
 
       {/* ==========================================
