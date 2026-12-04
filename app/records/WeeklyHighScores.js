@@ -1,4 +1,5 @@
 import Link from "next/link";
+import HomeCategory from "../components/HomeCategory";
 import { formatHighScoreMoney, HIGH_SCORE_FIRST_SEASON, HIGH_SCORE_PRIZE } from "../../lib/weeklyHighScores";
 
 export default function WeeklyHighScores({ data, ownerNames }) {
@@ -7,7 +8,7 @@ export default function WeeklyHighScores({ data, ownerNames }) {
   );
 
   return (
-    <details className="owners-section dp-home-category" id="weekly-high-scores" aria-labelledby="weekly-high-scores-title">
+    <HomeCategory category="weekly-high-scores" preferenceScope="records" className="owners-section" id="weekly-high-scores" aria-labelledby="weekly-high-scores-title">
       <summary className="section-heading dp-home-category-toggle">
         <h2 id="weekly-high-scores-title">Weekly High-Score Awards</h2>
       </summary>
@@ -31,6 +32,6 @@ export default function WeeklyHighScores({ data, ownerNames }) {
           </tbody>
         </table>
       ) : <p>No weekly prizes have been awarded yet.</p>}
-    </details>
+    </HomeCategory>
   );
 }
