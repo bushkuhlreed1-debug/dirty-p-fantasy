@@ -42,7 +42,6 @@ export default async function Home() {
     </article></section>
     <FranchiseStock stocks={stocks} compact/>
     {milestones.length>0&&<section className="section-block" style={{marginTop:20}}><div className="section-heading"><div><p className="eyebrow">CAREER WIN MILESTONES</p><h2>Legacy Watch</h2></div></div><article className="dp-panel" style={{padding:16}}>{milestones.map(s=><div key={s.ownerId} style={{marginBottom:12}}><div style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:13}}><Link href={"/owners/"+s.ownerId}><strong>{s.name}</strong></Link><span>{s.distance} wins from {s.target}</span></div><div style={{height:7,borderRadius:6,background:"var(--dp-line)",marginTop:6}}><div style={{height:7,borderRadius:6,width:(100*s.wins/s.target)+"%",background:"#34734b"}}/></div></div>)}</article></section>}
-    <section className="section-block" style={{marginTop:20}}><div className="section-heading"><div><p className="eyebrow">RESEARCH DEPARTMENT</p><h2>Dirty P Intelligence</h2></div></div><Link href="/intelligence" style={tile}><strong>Ask a question about the league.</strong><p style={{fontSize:14}}>Compare owners, discover the best eras, examine historical records or explore a forgotten rivalry.</p><span>Open Intelligence →</span></Link></section>
     <footer className="site-footer"><strong>Dirty P Fantasy Football</strong><span>The League Archive · Est. 2014</span></footer>
   </main>;
 }
