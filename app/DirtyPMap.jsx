@@ -65,6 +65,7 @@ const pastLocations = [
   {city:"Kyle",state:"TX",lat:29.9891,lng:-97.8772},
   {city:"Rosharon",state:"TX",lat:29.3505,lng:-95.4602},
   {city:"Pearland",state:"TX",lat:29.5636,lng:-95.2860},
+  {city:"Friendswood",state:"TX",lat:29.5294,lng:-95.2010},
   {city:"West Columbia",state:"TX",lat:29.1439,lng:-95.6452},
   {city:"College Station",state:"TX",lat:30.6280,lng:-96.3344},
   {city:"Huntsville",state:"TX",lat:30.7235,lng:-95.5508},
