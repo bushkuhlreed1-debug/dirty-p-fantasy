@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getLeagueData } from "../../lib/leagueData";
 import HomeCategory from "../components/HomeCategory";
-import {ACTIVE_FOUNDERS,foundingOwnerName} from "../../lib/foundingOwners";
+import {foundingOwnerName} from "../../lib/foundingOwners";
 
 export const dynamic = "force-dynamic";
 
@@ -110,7 +110,7 @@ function OwnerCard({ owner }) {
   return (
     <HomeCategory category={"owner-"+owner.id} preferenceScope="owners" className="dp-directory-owner">
       <summary className="dp-directory-row dp-home-category-toggle">
-        <div className="dp-directory-name"><strong>{owner.name}</strong>{owner.active&&foundingOwnerName(owner.name)&&<span style={{display:"block",fontSize:10,fontWeight:750,color:"#9a6c28",marginTop:3}}>FOUNDING MEMBER · 2014</span>}<small>{owner.team || (owner.firstYear && owner.lastYear ? owner.firstYear+"–"+owner.lastYear : "Former owner")}</small></div>
+        <div className="dp-directory-name"><strong style={owner.active&&foundingOwnerName(owner.name)?{color:"#9a6c28"}:undefined} title={owner.active&&foundingOwnerName(owner.name)?"Founding member · 2014":undefined}>{owner.name}</strong><small>{owner.team || (owner.firstYear && owner.lastYear ? owner.firstYear+"–"+owner.lastYear : "Former owner")}</small></div>
         <div className="dp-directory-stat"><small>SEASONS</small><b>{owner.seasons}</b></div>
         <div className="dp-directory-stat"><small>REG. RECORD</small><b>{formatRecord(owner.wins,owner.losses,owner.ties)}</b></div>
         <div className="dp-directory-stat dp-directory-title"><small>TITLES</small><b>{owner.titles}</b></div>
@@ -121,7 +121,7 @@ function OwnerCard({ owner }) {
           <span className="owner-status">
             {owner.active ? "ACTIVE OWNER" : "FORMER OWNER"}
           </span>
-          <h3>{owner.name}</h3>
+          <h3 style={owner.active&&foundingOwnerName(owner.name)?{color:"#9a6c28"}:undefined}>{owner.name}</h3>
           {owner.team && (
             <p className="owner-team-name">{owner.team}</p>
           )}
@@ -318,7 +318,6 @@ export default async function OwnersPage() {
 
   const active = rows.filter((r) => r.active);
   const former = rows.filter((r) => !r.active);
-  const founding = ACTIVE_FOUNDERS.map(name=>({name,owner:active.find(o=>foundingOwnerName(o.name)===name)}));
 
   const latestWeek = Math.max(
     0,
@@ -375,13 +374,7 @@ export default async function OwnersPage() {
         </section>
       )}
 
-      <section className="owners-section" id="founding-members">
-        <div className="section-heading"><div><p className="eyebrow">EST. 2014 · THE ORIGINAL SEVEN</p><h2>Founding Members Still Playing</h2></div><span>{founding.length} members</span></div>
-        <article className="owner-card" style={{padding:16,border:"1px solid #c6a46b",borderRadius:14}}>
-          <p style={{margin:"0 0 14px",fontSize:13,lineHeight:1.6}}>From Dirty P's first season in 2014 to today. These seven original owners are still part of the league.</p>
-          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:9}}>{founding.map(({name,owner})=><div key={name} style={{border:"1px solid var(--dp-line)",borderRadius:9,padding:11}}>{owner?<Link href={"/owners/"+owner.id} style={{fontWeight:750,color:"inherit"}}>{owner.name} →</Link>:<strong>{name}</strong>}<div style={{fontSize:11,color:"#9a6c28",marginTop:5}}>FOUNDER · 2014</div>{owner&&<div style={{fontSize:12,color:"var(--dp-muted)",marginTop:4}}>{owner.seasons} archived seasons</div>}</div>)}</div>
-        </article>
-      </section>
+
 
       <section className="owners-section">
         <div className="section-heading">
@@ -389,7 +382,7 @@ export default async function OwnersPage() {
             <p className="eyebrow">CURRENT LEAGUE</p>
             <h2>Active Owners</h2>
           </div>
-          <span>{active.length} Owners</span>
+          <span>{active.length} Owners · <span style={{color:"#9a6c28"}}>Gold = founding member</span></span>
         </div>
         <div className="dp-directory-list">
           {active.map((o) => <OwnerCard key={o.id} owner={o} />)}

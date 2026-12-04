@@ -1043,8 +1043,7 @@ export default async function OwnerProfile({ params }) {
 
       <section className={"owner-profile-hero dp-legacy-hero"+(championships?" dp-legacy-champion":"")}>
         <p className="eyebrow">{currentTeam?"ACTIVE OWNER":"FORMER OWNER"}{firstYear?" · "+(currentTeam?"SINCE "+firstYear:firstYear+"–"+lastYear):""}</p>
-        <h1>{owner.name}</h1>
-        {currentTeam&&foundingOwnerName(owner.name)&&<p style={{fontSize:12,fontWeight:800,letterSpacing:".08em",color:"var(--dp-gold)",margin:"5px 0"}}>FOUNDING MEMBER · EST. 2014</p>}
+        <h1 style={currentTeam&&foundingOwnerName(owner.name)?{color:"#9a6c28"}:undefined}>{owner.name}</h1>
         <p className="dp-legacy-team">{liveTeamName || "Dirty P Franchise"}</p>
         <div className="dp-legacy-hero-stats">
           <div><span>CHAMPIONSHIPS</span><strong className={championships?"dp-legacy-gold":""}>{championships>0?"🏆 ":""}{championships}</strong></div>
