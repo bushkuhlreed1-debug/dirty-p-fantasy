@@ -376,7 +376,7 @@ export default function DirtyPMap() {
         <div className="dp-map-directory-list">
           {orderedLocations.map(l=>{
             const isCurrent=mode!=="past"&&(owner?l.currentResidents.includes(owner):l.current);
-            const names=(isCurrent?l.currentResidents:l.formerResidents).map(n=>n==="Matt"?"Matthew":n);
+            const names=(mode==="all"?[...new Set([...l.currentResidents,...l.formerResidents])].sort():mode==="current"?l.currentResidents:l.formerResidents).map(n=>n==="Matt"?"Matthew":n);
             return <button type="button" key={l.city+", "+l.state} onClick={()=>openCity(l)} className="dp-map-city-row">
               <i className={isCurrent?"dp-map-current-dot":"dp-map-past-dot"}/>
               <span><strong>{l.city}, {l.state}</strong><small>{owner?(isCurrent?"Current residence":"Former residence"):names.join(", ")||"No residents recorded"}</small></span>
