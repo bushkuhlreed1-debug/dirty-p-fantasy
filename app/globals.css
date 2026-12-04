@@ -3358,3 +3358,11 @@ body .dp-home-hero {
   .dp-directory-name small,.dp-directory-stat small { font-size:9px; }
   .dp-home-category.dp-directory-owner > .dp-directory-row::after { right:9px; }
 }
+
+/* Discovery surfaces shared by the home, research and franchise pages. */
+.dp-panel {
+  background: var(--dp-white);
+  border: 1px solid var(--dp-line);
+  border-radius: 14px;
+}
+.dp-panel a { overflow-wrap: anywhere; }
