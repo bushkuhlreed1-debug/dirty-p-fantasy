@@ -3,6 +3,7 @@ import { getLeagueData } from "../../lib/leagueData";
 import { historicalGoatTimeline, GOAT_POINTS, regularSeasonBonuses, regularSeasonAwardCutoff, thirdPlaceWinsByOwner } from "../../lib/goatTimeline";
 import { getCompletedSeasonChampion } from "../../lib/completedSeasonChampion";
 import HomeCategory from "../components/HomeCategory";
+import OwnerComparison from "../owners/OwnerComparison";
 
 export const dynamic = "force-dynamic";
 
@@ -381,7 +382,67 @@ function calculateQualifyingWins(games) {
 // GOAT OWNER CARD
 // ======================================================
 
-function GoatPointsBreakdown({ owner }) {
+function gameType(g) {
+  const type = String(g.matchup_type || "").toLowerCase();
+  const tier = String(g.playoff_tier || "").toLowerCase();
+
+  // Third-place games must be checked first.
+  if (
+    g.is_third_place === true ||
+    type.includes("third_place") ||
+    type.includes("third place") ||
+    type.includes("third-place")
+  ) return "playoff";
+
+  if (
+    g.is_consolation === true ||
+    type.includes("consolation") ||
+    type.includes("loser") ||
+    tier.includes("consolation") ||
+    tier.includes("loser") ||
+    tier.includes("toilet")
+  ) return "consolation";
+
+  if (
+    g.is_playoff === true ||
+    g.is_championship === true ||
+    type.includes("playoff") ||
+    type.includes("championship") ||
+    type.includes("semifinal") ||
+    tier.includes("winner")
+  ) return "playoff";
+
+  return "regular";
+}
+
+function gameResult(g, ownerId) {
+  const home = num(g.home_owner_id) === ownerId;
+  const away = num(g.away_owner_id) === ownerId;
+  if (!home && !away) return null;
+
+  const winner = String(g.winner || "").toUpperCase();
+  if (winner === "HOME") return home ? "W" : "L";
+  if (winner === "AWAY") return away ? "W" : "L";
+  if (winner === "TIE") return "T";
+
+  const final =
+    g.completed === true ||
+    g.is_final === true ||
+    String(g.status || "").toUpperCase() === "FINAL";
+  if (!final) return null;
+
+  if (
+    g.home_score === null || g.home_score === undefined ||
+    g.away_score === null || g.away_score === undefined
+  ) return null;
+
+  const own = num(home ? g.home_score : g.away_score);
+  const opp = num(home ? g.away_score : g.home_score);
+  return own > opp ? "W" : own < opp ? "L" : "T";
+}
+
+
+function GoatPointsBreakdown({ owner, currentSeason }) {
   const rows = [
     {label:"Regular-season wins",count:owner.wins,rate:GOAT_POINTS.REGULAR_WIN,points:owner.regularWinPoints},
     {label:"Playoff appearances",count:owner.playoffAppearances,rate:GOAT_POINTS.PLAYOFF_APPEARANCE,points:owner.playoffAppearancePoints},
@@ -395,7 +456,10 @@ function GoatPointsBreakdown({ owner }) {
   const maxPoints = Math.max(1,...rows.map(row=>row.points));
   return (
     <HomeCategory category={"points-"+owner.id} preferenceScope="goat-breakdown-bars" className="dp-goat-breakdown" defaultOpen={false} resetOnParentClose aria-label={"GOAT points breakdown for "+owner.name}>
-      <summary className="dp-goat-breakdown-heading"><strong>GOAT Points Breakdown</strong><span>{owner.goatScore} pts</span></summary>
+      <summary className="owner-card-bottom dp-goat-breakdown-heading">
+        <span>{owner.hasCurrentSeason ? currentSeason+" season included" : owner.seasons+" league seasons"}</span>
+        <strong className="dp-goat-breakdown-tab">GOAT Points Breakdown</strong>
+      </summary>
       <div className="dp-goat-breakdown-body">
         {rows.map(row=>(
           <div className="dp-goat-breakdown-row" key={row.label}>
@@ -409,15 +473,14 @@ function GoatPointsBreakdown({ owner }) {
         <div className="dp-goat-breakdown-total"><strong>Total GOAT Points</strong><b>{owner.goatScore}</b></div>
       </div>
       <style>{`
-        .dp-goat-breakdown {margin:0 16px 14px;min-width:0;border:1px solid var(--dp-line);border-radius:12px;overflow:hidden;background:var(--dp-raised);}
-        .dp-goat-breakdown-heading {display:flex;align-items:center;gap:8px;padding:12px 14px;cursor:pointer;list-style:none;}
+        .dp-goat-breakdown {margin:0;min-width:0;border-top:1px solid var(--dp-line);overflow:hidden;}
+        .dp-goat-breakdown-heading {display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 16px;cursor:pointer;list-style:none;}
         .dp-goat-breakdown-heading::-webkit-details-marker {display:none;}
-        .dp-goat-breakdown-heading strong {flex:1;}
-        .dp-goat-breakdown-heading::after {content:"▾";color:var(--dp-muted);}
+        .dp-goat-breakdown-heading .dp-goat-breakdown-tab {flex:none;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--dp-line);border-radius:7px;padding:7px 9px;color:var(--dp-gold);font-size:11px;line-height:1.2;}
+        .dp-goat-breakdown-tab::after {content:"▾";color:var(--dp-muted);}
         .dp-goat-breakdown[open]>.dp-goat-breakdown-heading {border-bottom:1px solid var(--dp-line);}
-        .dp-goat-breakdown[open]>.dp-goat-breakdown-heading::after {content:"▴";}
-        .dp-goat-breakdown-heading strong {font-size:14px;color:var(--dp-ink);}
-        .dp-goat-breakdown-heading span {font-size:13px;font-weight:800;color:var(--dp-gold);white-space:nowrap;}
+        .dp-goat-breakdown[open] .dp-goat-breakdown-tab::after {content:"▴";}
+        .dp-goat-breakdown-heading > span {font-size:11px;color:var(--dp-muted);}
         .dp-goat-breakdown-body {padding:14px;display:grid;gap:14px;font-variant-numeric:tabular-nums;}
         .dp-goat-breakdown-row {display:grid;gap:5px;min-width:0;}
         .dp-goat-breakdown-line {display:flex;justify-content:space-between;align-items:baseline;gap:10px;}
@@ -429,7 +492,7 @@ function GoatPointsBreakdown({ owner }) {
         .dp-goat-breakdown-meta {display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;color:var(--dp-muted);font-size:10px;line-height:1.4;}
         .dp-goat-breakdown-total {display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--dp-line);padding-top:12px;color:var(--dp-ink);font-size:13px;}
         .dp-goat-breakdown-total b {font-size:20px;color:var(--dp-gold);}
-        @media(max-width:450px){.dp-goat-breakdown{margin:0 8px 12px;}.dp-goat-breakdown-heading,.dp-goat-breakdown-body{padding:12px;}}
+        @media(max-width:450px){.dp-goat-breakdown-heading{padding:8px 12px;}.dp-goat-breakdown-body{padding:12px;}.dp-goat-breakdown-heading .dp-goat-breakdown-tab{font-size:10px;}}
       `}</style>
     </HomeCategory>
   );
@@ -482,7 +545,6 @@ function GoatOwnerCard({
         </div>
       </div>
 
-      <GoatPointsBreakdown owner={owner} />
 
       {/* CAREER LONGEVITY AND REGULAR SEASON */}
 
@@ -559,17 +621,7 @@ function GoatOwnerCard({
 
       {/* FOOTER */}
 
-      <div className="owner-card-bottom">
-        <span>
-          {owner.hasCurrentSeason
-            ? `${currentSeason} season included`
-            : `${owner.seasons} league seasons`}
-        </span>
-
-        <Link href={`/owners/${owner.id}`}>
-          <strong>View Owner →</strong>
-        </Link>
-      </div>
+      <GoatPointsBreakdown owner={owner} currentSeason={currentSeason} />
     </article>
     </HomeCategory>
   );
@@ -1155,7 +1207,41 @@ export default async function GoatPage() {
     }
 
     return a.name.localeCompare(b.name);
-  });
+  })
+
+  const activeIds = new Set((leagueData.currentTeams||[]).map(t=>Number(t.owner_id)));
+  const comparePairs = {};
+  const consolationByOwner = new Map();
+  const seenCompareGames = new Set();
+  for (const game of completedGames) {
+    const home=num(game.home_owner_id),away=num(game.away_owner_id);
+    if(!home||!away||home===away)continue;
+    const key=canonicalGameKey(game);
+    if(seenCompareGames.has(key))continue;
+    const low=Math.min(home,away),high=Math.max(home,away);
+    const result=gameResult(game,low);
+    if(!result)continue;
+    seenCompareGames.add(key);
+    const type=gameType(game),field=result.toLowerCase();
+    const pair=comparePairs[low+":"+high] ||= {all:{w:0,l:0,t:0},regular:{w:0,l:0,t:0},playoff:{w:0,l:0,t:0},consolation:{w:0,l:0,t:0}};
+    pair.all[field]++;
+    pair[type][field]++;
+    if(type==="consolation")for(const id of [low,high]){
+      const stats=consolationByOwner.get(id)||{w:0,l:0,t:0};
+      const ownField=id===low?field:field==="w"?"l":field==="l"?"w":"t";
+      stats[ownField]++;
+      consolationByOwner.set(id,stats);
+    }
+  }
+  const compareOwners=rankings.map((owner,index)=>({
+    ...owner,active:activeIds.has(Number(owner.id)),goatRank:index+1,
+    titles:owner.championships,finals:owner.finalsAppearances,
+    firstYear:owner.firstSeason,lastYear:owner.lastSeason,
+    playoff:{w:owner.playoffWins,l:owner.playoffLosses,t:owner.playoffTies},
+    consolation:consolationByOwner.get(Number(owner.id))||{w:0,l:0,t:0},
+    thirdPlaceWins:owner.thirdPlaceCount
+  }));
+;
 
   // ====================================================
   // PAGE RENDER
@@ -1272,6 +1358,11 @@ export default async function GoatPage() {
           </article>
         </HomeCategory>
       )}
+
+      <HomeCategory category="compare-owners" preferenceScope="goat" className="owners-section" id="compare-owners">
+        <summary className="section-heading dp-home-category-toggle"><div><p className="eyebrow">HEAD TO HEAD</p><h2>Compare Owners</h2></div></summary>
+        <OwnerComparison owners={compareOwners} pairs={comparePairs} />
+      </HomeCategory>
 
       {/* COMPLETE GOAT RANKINGS SECOND */}
 
