@@ -62,6 +62,7 @@ const currentLocations = [
 
 // Additional city centers from the earlier Dirty P Road Map.
 const pastLocations = [
+  {city:"Lafayette",state:"LA",lat:30.2241,lng:-92.0198},
   {city:"San Marcos",state:"TX",lat:29.8833,lng:-97.9414},
   {city:"Kyle",state:"TX",lat:29.9891,lng:-97.8772},
   {city:"Montgomery",state:"TX",lat:30.3926,lng:-95.6974},
@@ -80,6 +81,7 @@ const pastLocations = [
 ];
 // Confirmed former residents; dates and current residents are not inferred.
 const formerResidents = {
+  "Lafayette, LA": ["David"],
   "Houston, TX": ["Austin"],
   "Montgomery, TX": ["Jacob"],
   "San Marcos, TX": ["Devin", "Tres"],
@@ -315,7 +317,7 @@ export default function DirtyPMap() {
         heading.textContent=label;
         const values=document.createElement("div");
         values.textContent=names.map(n=>n==="Matt"?"Matthew":n).join(", ")||empty;
-        if(location.city==="Pearland"&&label.startsWith("Current")) values.textContent+=" (tentative)";
+        if((location.city==="Pearland"&&label.startsWith("Current"))||(location.city==="Lafayette"&&label.startsWith("Former"))) values.textContent+=" (tentative)";
         section.append(heading,values);
         popup.append(section);
       }
@@ -384,7 +386,7 @@ export default function DirtyPMap() {
           {!locations.length&&<p className="dp-map-empty-list">No confirmed locations in this view.</p>}
         </div>
       </details>
-      <p className="dp-map-archive-note">City-level locations only. Historical residence years have not been recorded. {(!owner||owner==="Austin")&&mode!=="past"&&"Austin’s current Pearland residence is tentative. "} {(!owner||owner==="Austin")&&mode!=="current"&&"Austin also lived in Virginia; city not yet confirmed."}</p>
+      <p className="dp-map-archive-note">City-level locations only. Historical residence years have not been recorded. {(!owner||owner==="David")&&mode!=="current"&&"David’s former Lafayette residence is tentative. "} {(!owner||owner==="Austin")&&mode!=="past"&&"Austin’s current Pearland residence is tentative. "} {(!owner||owner==="Austin")&&mode!=="current"&&"Austin also lived in Virginia; city not yet confirmed."}</p>
       <style>{`
         .dp-map-redesign{border-radius:16px;}
         .dp-map-toolbar{padding:16px 18px 12px;}
