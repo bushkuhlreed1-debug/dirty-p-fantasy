@@ -10,7 +10,7 @@ import { buildWeeklyHighScores, formatHighScoreMoney } from "../../../lib/weekly
 
 export const dynamic = "force-dynamic";
 
-const CURRENT_SEASON = 2026;
+
 
 // ======================================================
 // HELPERS
@@ -436,7 +436,7 @@ export default async function OwnerProfile({ params }) {
   }
 
   const {
-    currentSeason = CURRENT_SEASON,
+    currentSeason,
     owners: liveOwners = [],
     seasonResults: liveSeasonResults = [],
     currentTeams = [],
@@ -585,10 +585,10 @@ export default async function OwnerProfile({ params }) {
   }
 
   // ====================================================
-  // FIX: INCLUDE ALL COMPLETED 2026 ESPN GAMES
+  // FIX: INCLUDE ALL COMPLETED CURRENT ESPN GAMES
   //
   // Historical:
-  // Supabase, seasons before 2026.
+  // Supabase, seasons before the current season.
   //
   // Current:
   // Completed ESPN games from getLeagueData().
@@ -785,7 +785,7 @@ export default async function OwnerProfile({ params }) {
   // ====================================================
   // HEAD-TO-HEAD RECORDS
   //
-  // Now includes completed 2026 games.
+  // Now includes completed current-season games.
   // ====================================================
 
   const headToHeadMap = new Map();
