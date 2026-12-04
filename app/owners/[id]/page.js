@@ -1,3 +1,4 @@
+import { careerMilestones } from "../../../lib/careerMilestones";
 import Link from "next/link";
 import HomeCategory from "../../components/HomeCategory";
 import { supabase } from "../../../lib/supabase";
@@ -1003,6 +1004,7 @@ export default async function OwnerProfile({ params }) {
   const goatCompletedGames = (leagueData.matchups || []).filter(g=>isGoatCompletedGame(g,currentSeason,goatCompletedKeys));
   const goatTimeline = historicalGoatTimeline({owners:liveOwners,seasonResults:liveSeasonResults,completedGames:goatCompletedGames,regularSeasonThroughYear:regularSeasonAwardCutoff(leagueData)});
   const goatStanding = goatTimeline.snapshots.at(-1)?.rankings.find(r=>r.ownerId===ownerId);
+  const milestones = careerMilestones(leagueData).get(ownerId)?.achievements || [];
   const careerSummary = seasons.length
     ? owner.name+" has competed in "+seasons.length+" Dirty P "+(seasons.length===1?"season":"seasons")+(firstYear===lastYear?" ("+firstYear+")":" ("+firstYear+"–"+lastYear+")")+". "+
       (championships ? (championships===1?"Won the league championship in ":"Won league championships in ")+titleYears.join(", ")+". " : "No league championships yet. ")+
@@ -1083,6 +1085,10 @@ export default async function OwnerProfile({ params }) {
             <ProfileStat label="CONSOLATION RECORD" value={recordFromGames(consolationGames)} />
             <ProfileStat label="ALL-STAR SELECTIONS" value={allStarSelections} />
           </div>
+        </ExpandableSection>
+
+        <ExpandableSection title="Career Milestones" count={milestones.length}>
+          {milestones.length ? <div className="dp-career-milestone-list">{milestones.map(m=><div key={m.kind+":"+m.value} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,borderBottom:"1px solid var(--dp-line)",padding:"12px 0"}}><strong>{m.label}</strong><small style={{color:"var(--dp-muted)",whiteSpace:"nowrap"}}>{m.year}{m.week?" · W"+m.week:""}</small></div>)}</div>:<p>No career milestones reached yet.</p>}
         </ExpandableSection>
 
         {/* YEAR-BY-YEAR SEASON HISTORY */}
