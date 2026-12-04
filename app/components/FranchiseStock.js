@@ -22,3 +22,8 @@ export default function FranchiseStock({stocks,compact=false}) {
       <details style={{margin:"12px 0"}}><summary>Former franchises ({stocks.filter(s=>!s.active).length})</summary>{stocks.filter(s=>!s.active).map(s=><div key={s.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,padding:"8px 0",borderBottom:"1px solid var(--dp-line)"}}><Link href={"/owners/"+s.id}>{s.name}</Link><Sparkline history={s.history}/><span>{s.value.toFixed(1)} · {s.year}</span></div>)}</details></>}
     </article></section>;
 }
+
+export function OwnerStockHistory({stock}) {
+ if(!stock)return null;
+ return <section className="section-block" style={{marginTop:16}}><div className="section-heading"><div><p className="eyebrow">FRANCHISE MOMENTUM</p><h2>Stock History</h2></div><Link href="/goat#franchise-stock">Full market →</Link></div><article className="dp-panel" style={{padding:16}}><div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12}}><div><strong style={{fontSize:30}}>{stock.value.toFixed(1)}</strong><p style={{margin:"4px 0",fontSize:12,color:"var(--dp-muted)"}}>{stock.year} · {stock.active?"Active":"Former"} franchise · Index /100</p></div><Sparkline history={stock.history}/></div><details><summary>Year-by-year stock ratings</summary>{stock.history.map(s=><div key={s.year} style={{display:"grid",gridTemplateColumns:"44px minmax(0,1fr) 42px",alignItems:"center",gap:8,padding:"6px 0"}}><span>{s.year}</span><div style={{height:8,borderRadius:5,background:"var(--dp-line)"}}><div style={{height:8,borderRadius:5,width:s.value+"%",background:"#34734b"}}/></div><strong style={{textAlign:"right"}}>{s.value.toFixed(1)}</strong></div>)}</details></article></section>;
+}
