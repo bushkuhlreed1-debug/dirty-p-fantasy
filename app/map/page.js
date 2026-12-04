@@ -19,8 +19,8 @@ export default function MapPage() {
           <p>From our roots in Pearland to cities across the country.</p>
         </div>
         <div className="dp-map-page-stats">
-          <div><strong>25</strong><span>ALL-TIME CITIES</span></div>
-          <div><strong>7</strong><span>STATES</span></div>
+          <div><strong>26</strong><span>ALL-TIME CITIES</span></div>
+          <div><strong>8</strong><span>STATES</span></div>
           <div><strong>10</strong><span>CURRENT CITIES</span></div>
         </div>
       </section>
