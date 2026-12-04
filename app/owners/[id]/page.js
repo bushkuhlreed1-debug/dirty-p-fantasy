@@ -4,7 +4,7 @@ import { supabase } from "../../../lib/supabase";
 import { getSeasonAllStars } from "../../../lib/seasonAllStars";
 import { getOwnerPlayerRecord } from "../../../lib/ownerPlayerRecord";
 import { getLeagueData } from "../../../lib/leagueData";
-import { historicalGoatTimeline, getGameKey as goatGameKey, isCompletedGame as isGoatCompletedGame } from "../../../lib/goatTimeline";
+import { regularSeasonAwardCutoff, historicalGoatTimeline, getGameKey as goatGameKey, isCompletedGame as isGoatCompletedGame } from "../../../lib/goatTimeline";
 import { regularSeasonFinished } from "../../../lib/regularSeasonFinished";
 import { buildWeeklyHighScores, formatHighScoreMoney } from "../../../lib/weeklyHighScores";
 
@@ -1001,7 +1001,7 @@ export default async function OwnerProfile({ params }) {
   const playoffAppearances = seasons.filter(s=>Boolean(s.playoff_appearance)).length;
   const goatCompletedKeys = new Set(completedCurrentMatchups.filter(g=>g.completed===true || g.is_final===true || String(g.status||"").toUpperCase()==="FINAL").map(goatGameKey));
   const goatCompletedGames = (leagueData.matchups || []).filter(g=>isGoatCompletedGame(g,currentSeason,goatCompletedKeys));
-  const goatTimeline = historicalGoatTimeline({owners:liveOwners,seasonResults:liveSeasonResults,completedGames:goatCompletedGames});
+  const goatTimeline = historicalGoatTimeline({owners:liveOwners,seasonResults:liveSeasonResults,completedGames:goatCompletedGames,regularSeasonThroughYear:regularSeasonAwardCutoff(leagueData)});
   const goatStanding = goatTimeline.snapshots.at(-1)?.rankings.find(r=>r.ownerId===ownerId);
   const careerSummary = seasons.length
     ? owner.name+" has competed in "+seasons.length+" Dirty P "+(seasons.length===1?"season":"seasons")+(firstYear===lastYear?" ("+firstYear+")":" ("+firstYear+"–"+lastYear+")")+". "+
