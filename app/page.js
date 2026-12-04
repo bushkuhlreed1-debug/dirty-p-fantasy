@@ -2824,21 +2824,22 @@ export default async function Home() {
                           const liveTeam = liveStandings?.byId.get(team.ownerId);
                           const status =
                             liveTeam?.liveStatus ??
-                            statusMap.get(
-                              team.ownerId
-                            ) ||
+                            statusMap.get(team.ownerId) ??
                             "Outside";
+                          const isEliminated =
+                            finaleStatus.get(Number(team.ownerId)) === "Eliminated" ||
+                            (!showPlayoffRace && regularSeasonFinished(league) && !unmatchedEspnOwners.length && status === "Outside");
 
                           const isLeader =
-                            status ===
+                            !isEliminated && status ===
                             "Division Leader";
 
                           const isWildCard =
-                            status ===
+                            !isEliminated && status ===
                             "Wild Card";
 
                           const isPlayoff =
-                            status !==
+                            !isEliminated && status !==
                             "Outside";
 
                           return (
@@ -2890,14 +2891,18 @@ export default async function Home() {
                               <td>
                                 <span
                                   className={
-                                    isLeader
+                                    isEliminated
+                                      ? "dp-status-eliminated"
+                                      : isLeader
                                       ? "dp-status-division"
                                       : isPlayoff
                                       ? "dp-status-wildcard"
                                       : "dp-status-out"
                                   }
                                 >
-                                  {isLeader
+                                  {isEliminated
+                                    ? "ELIMINATED"
+                                    : isLeader
                                     ? "DIVISION"
                                     : isWildCard
                                     ? "WILD CARD"
@@ -2905,7 +2910,7 @@ export default async function Home() {
                                     ? "PLAYOFF"
                                     : "—"}
                                 </span>
-                                {liveTeam?.projectedStatus && <small className="dp-live-standing-sub">Proj. {liveTeam.projectedStatus === "Outside" ? "OUT" : liveTeam.projectedStatus === "Division Leader" ? "DIV" : "WC"}</small>}
+                                {!isEliminated && liveTeam?.projectedStatus && <small className="dp-live-standing-sub">Proj. {liveTeam.projectedStatus === "Outside" ? "OUT" : liveTeam.projectedStatus === "Division Leader" ? "DIV" : "WC"}</small>}
                               </td>
                             </tr>
                           );
@@ -3395,6 +3400,13 @@ export default async function Home() {
           color: var(--dp-gold);
           font-weight: 800;
           font-size: 11px;
+        }
+
+        .dp-status-eliminated {
+          color:var(--dp-red, #b42318);
+          font-size:10px;
+          font-weight:900;
+          white-space:nowrap;
         }
 
         .dp-status-out {
