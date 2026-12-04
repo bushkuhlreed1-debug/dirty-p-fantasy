@@ -11,6 +11,7 @@ import { getNflPlayerBoxScores } from "../lib/nflPlayerBoxScores";
 import NflLogoRibbon from "./components/NflLogoRibbon";
 import AutoRefresh from "./components/AutoRefresh";
 import HomeCategory from "./components/HomeCategory";
+import SeasonPhaseTabs from "./components/SeasonPhaseTabs";
 import MatchupLineupSwitcher from "./components/MatchupLineupSwitcher";
 import { buildRecordWatches, buildPlayoffPulse } from "../lib/liveFeatures";
 import { getGibbsRecordWatch } from "../lib/playerRecordWatch";
@@ -2559,18 +2560,6 @@ export default async function Home() {
       </header>
 
 
-      {completedChampion && (
-        <section className="dp-season-champion" aria-label={completedChampion.season + " champion"}>
-          <span className="dp-season-champion-trophy" aria-hidden="true">🏆</span>
-          <p className="eyebrow">{completedChampion.season} DIRTY P CHAMPION</p>
-          <h2>{completedChampion.name}</h2>
-          {completedChampion.teamName && <p>{completedChampion.teamName}</p>}
-          {completedChampion.runnerUp && completedChampion.winnerScore != null && completedChampion.runnerUpScore != null && <p>Defeated {completedChampion.runnerUp} · {points(completedChampion.winnerScore)} – {points(completedChampion.runnerUpScore)}</p>}
-          <Link href={`/owners/${completedChampion.ownerId}`}>View champion profile →</Link>
-          <Link href="/champions">Championship history →</Link>
-        </section>
-      )}
-
       {/* ==========================================
           OWNER MAPPING WARNINGS
       ========================================== */}
@@ -2596,45 +2585,13 @@ export default async function Home() {
         </section>
       )}
 
-      {completedChampion && <HomeCategory category="season-recap" defaultOpen preferenceScope="home-offseason" className="section-block"><summary className="section-heading dp-home-category-toggle"><div><p className="eyebrow">{season} SEASON COMPLETE</p><h2>Season in Review</h2></div></summary><div className="dp-season-review-links"><Link href="/goat#season-ranking-review">GOAT ranking changes →</Link><Link href="/champions">Championship history →</Link><Link href="/records">Season records →</Link><Link href="/scoreboard">Weekly payout winners →</Link></div></HomeCategory>}
-
       {/* ==========================================
           LIVE SCOREBOARD
       ========================================== */}
 
-      {!isRegularSeason && (
-        <>
-          {[
-            ...(championshipSpotlight.length ? [{ category: "postseason-spotlight", title: "Championship & Last Place", games: championshipSpotlight }] : []),
-            { category: "postseason-playoffs", title: "Playoff Games", games: playoffMatchups.filter(m => !championshipSpotlight.includes(m)) },
-            { category: "postseason-consolation", title: "Consolation Games", games: consolationMatchups.filter(m => !championshipSpotlight.includes(m)) }
-          ].map(group => (
-            <HomeCategory key={group.category} category={group.category} preferenceScope={completedChampion ? "home-offseason" : "home-round-"+postseasonRound} defaultOpen={!completedChampion && (group.category === "postseason-spotlight" || (postseasonRound === 1 && group.category === "postseason-playoffs"))} className={"section-block" + (group.category === "postseason-spotlight" || (postseasonRound === 1 && group.category === "postseason-playoffs") ? " dp-postseason-priority" : "")} id={group.category === "postseason-playoffs" ? "live-scoreboard" : undefined}>
-              <summary className="section-heading dp-home-category-toggle">
-                <div>
-                  <p className="eyebrow">ROUND {postseasonRound} · WEEK {displayWeek}</p>
-                  <h2>{group.title}</h2>
-                </div>
-                <span>{completedChampion ? "Final results" : live ? "Live scores · Player lineups" : "Matchup previews"}</span>
-              </summary>
-              {group.games.length ? (
-                <div className={"dp-matchup-grid" + (live ? " dp-live-matchup-grid" : "")}>
-                  {group.games.map(matchup => (
-                    <MatchupCard key={pairKey(matchup.game)} matchup={matchup}
-                      live={live} nflGames={nflGames} playerBoxScores={playerBoxScores} />
-                  ))}
-                </div>
-              ) : (
-                <div className="dp-empty">Matchups will appear when ESPN publishes the bracket for this round.</div>
-              )}
-              {group.category === "postseason-playoffs" && (
-                <div className="page-nav"><Link href="/scoreboard">Weekly payout winners →</Link></div>
-              )}
-            </HomeCategory>
-          ))}
-        </>
-      )}
-
+      <SeasonPhaseTabs phase={completedChampion ? "offseason" : isRegularSeason ? "regular" : "playoffs"}
+        regular={<>
+          {!isRegularSeason && <p className="dp-season-phase-note">The regular season is complete. Final standings are below.</p>}
       {live && isRegularSeason && (
         <HomeCategory category="scoreboard" defaultOpen className="section-block">
           <summary className="section-heading dp-home-category-toggle">
@@ -2757,6 +2714,64 @@ export default async function Home() {
           )}
         </HomeCategory>
       )}
+
+
+        </>}
+        playoffs={<>
+      {!isRegularSeason && (
+        <>
+          {[
+            ...(championshipSpotlight.length ? [{ category: "postseason-spotlight", title: "Championship & Last Place", games: championshipSpotlight }] : []),
+            { category: "postseason-playoffs", title: "Playoff Games", games: playoffMatchups.filter(m => !championshipSpotlight.includes(m)) },
+            { category: "postseason-consolation", title: "Consolation Games", games: consolationMatchups.filter(m => !championshipSpotlight.includes(m)) }
+          ].map(group => (
+            <HomeCategory key={group.category} category={group.category} preferenceScope={completedChampion ? "home-offseason" : "home-round-"+postseasonRound} defaultOpen={!completedChampion && (group.category === "postseason-spotlight" || (postseasonRound === 1 && group.category === "postseason-playoffs"))} className={"section-block" + (group.category === "postseason-spotlight" || (postseasonRound === 1 && group.category === "postseason-playoffs") ? " dp-postseason-priority" : "")} id={group.category === "postseason-playoffs" ? "live-scoreboard" : undefined}>
+              <summary className="section-heading dp-home-category-toggle">
+                <div>
+                  <p className="eyebrow">ROUND {postseasonRound} · WEEK {displayWeek}</p>
+                  <h2>{group.title}</h2>
+                </div>
+                <span>{completedChampion ? "Final results" : live ? "Live scores · Player lineups" : "Matchup previews"}</span>
+              </summary>
+              {group.games.length ? (
+                <div className={"dp-matchup-grid" + (live ? " dp-live-matchup-grid" : "")}>
+                  {group.games.map(matchup => (
+                    <MatchupCard key={pairKey(matchup.game)} matchup={matchup}
+                      live={live} nflGames={nflGames} playerBoxScores={playerBoxScores} />
+                  ))}
+                </div>
+              ) : (
+                <div className="dp-empty">Matchups will appear when ESPN publishes the bracket for this round.</div>
+              )}
+              {group.category === "postseason-playoffs" && (
+                <div className="page-nav"><Link href="/scoreboard">Weekly payout winners →</Link></div>
+              )}
+            </HomeCategory>
+          ))}
+        </>
+      )}
+
+
+        </>}
+        offseason={<>
+      {completedChampion && (
+        <section className="dp-season-champion" aria-label={completedChampion.season + " champion"}>
+          <span className="dp-season-champion-trophy" aria-hidden="true">🏆</span>
+          <p className="eyebrow">{completedChampion.season} DIRTY P CHAMPION</p>
+          <h2>{completedChampion.name}</h2>
+          {completedChampion.teamName && <p>{completedChampion.teamName}</p>}
+          {completedChampion.runnerUp && completedChampion.winnerScore != null && completedChampion.runnerUpScore != null && <p>Defeated {completedChampion.runnerUp} · {points(completedChampion.winnerScore)} – {points(completedChampion.runnerUpScore)}</p>}
+          <Link href={`/owners/${completedChampion.ownerId}`}>View champion profile →</Link>
+          <Link href="/champions">Championship history →</Link>
+        </section>
+      )}
+
+
+      {completedChampion && <HomeCategory category="season-recap" defaultOpen preferenceScope="home-offseason" className="section-block"><summary className="section-heading dp-home-category-toggle"><div><p className="eyebrow">{season} SEASON COMPLETE</p><h2>Season in Review</h2></div></summary><div className="dp-season-review-links"><Link href="/goat#season-ranking-review">GOAT ranking changes →</Link><Link href="/champions">Championship history →</Link><Link href="/records">Season records →</Link><Link href="/scoreboard">Weekly payout winners →</Link></div></HomeCategory>}
+
+
+        </>}
+      />
 
       {/* ==========================================
           TWO-DIVISION STANDINGS
