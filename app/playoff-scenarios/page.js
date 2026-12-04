@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { regularSeasonFinished } from "../../lib/regularSeasonFinished";
 import { connection } from "next/server";
 import { getLeagueData } from "../../lib/leagueData";
 import { getCachedPlayoffScenarios } from "../../lib/cachedPlayoffScenarios";
@@ -39,6 +41,8 @@ export default async function PlayoffScenariosPage() {
       </main>
     );
   }
+
+  if (regularSeasonFinished(league)) redirect("/");
 
   const {
     currentSeason = 2026,
