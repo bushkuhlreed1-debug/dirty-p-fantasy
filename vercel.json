@@ -15,7 +15,7 @@
     },
     {
       "path": "/api/cron/player-week-archive",
-      "schedule": "5 14 * * 2"
+      "schedule": "5 14 * 9,10,11,12,1 2"
     }
   ]
 }
