@@ -2548,6 +2548,7 @@ export default async function Home() {
           </p>
         </div>
           </details>
+          {featuredMoment && <Link href="/records#this-week-in-history" className="dp-history-header-link">This Week in Dirty P History →</Link>}
         </div>
         <div className="owners-count">
           <strong>{week}</strong>
@@ -3115,12 +3116,7 @@ export default async function Home() {
           THIS WEEK IN DIRTY P HISTORY
       ========================================== */}
 
-      {featuredMoment && (
-        <Link href="/records#this-week-in-history" className="dp-history-compact-link">
-          <span><strong>This Week in Dirty P History</strong><small>{featuredMoment.year} · {featuredMoment.label}</small></span>
-          <span aria-hidden="true">→</span>
-        </Link>
-      )}
+
 
       {/* ==========================================
           FOOTER
@@ -3147,9 +3143,7 @@ export default async function Home() {
       ========================================== */}
 
       <style>{`
-        .dp-history-compact-link { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 15px; border:1px solid var(--dp-line); border-radius:12px; color:var(--dp-ink); background:var(--dp-soft); text-decoration:none; margin:18px 0; }
-        .dp-history-compact-link strong,.dp-history-compact-link small { display:block; }
-        .dp-history-compact-link small { color:var(--dp-muted); font-size:11px; margin-top:3px; }
+        .dp-history-header-link { display:inline-block; margin-top:6px; font-size:12px; font-weight:700; color:inherit; text-decoration:underline; text-underline-offset:3px; }
         .dp-season-champion { text-align:center; padding:30px 16px; margin:18px 0 24px; border:2px solid #a77b29; border-radius:18px; background:var(--dp-soft); box-shadow:0 6px 22px rgba(167,123,41,.15); }
         .dp-season-champion-trophy { display:block; font-size:42px; }
         .dp-season-champion h2 { margin:8px 0; font-size:clamp(28px,5vw,46px); color:var(--dp-ink); }
