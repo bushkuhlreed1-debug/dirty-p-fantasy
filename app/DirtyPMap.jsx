@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 const currentLocations = [
+  {city:"Pearland",state:"TX",lat:29.5636,lng:-95.2860},
   {
     city: "Houston",
     state: "TX",
@@ -65,7 +66,6 @@ const pastLocations = [
   {city:"Kyle",state:"TX",lat:29.9891,lng:-97.8772},
   {city:"Montgomery",state:"TX",lat:30.3926,lng:-95.6974},
   {city:"Rosharon",state:"TX",lat:29.3505,lng:-95.4602},
-  {city:"Pearland",state:"TX",lat:29.5636,lng:-95.2860},
   {city:"Friendswood",state:"TX",lat:29.5294,lng:-95.2010},
   {city:"West Columbia",state:"TX",lat:29.1439,lng:-95.6452},
   {city:"College Station",state:"TX",lat:30.6280,lng:-96.3344},
@@ -127,6 +127,7 @@ const formerResidents = {
   ]
 };
 const currentResidents = {
+  "Pearland, TX":["Austin"],
   "Houston, TX":["Brent"],
   "Iowa Colony, TX":["Tyler"],
   "Rockdale, TX":["Tres"],
@@ -141,7 +142,7 @@ const currentResidents = {
 const ownerOptions = ["Austin","Brent","Cody","David","Devin","Grant","Jacob","Matt","Reed","Ryan","Spencer","Thomas","Tres","Tyler","Val"].sort();
 const allLocations = [...currentLocations.map(l=>({...l,current:true})),...pastLocations.map(l=>({...l,current:false}))].map(l=>{
   const key=l.city+", "+l.state;
-  return {...l,currentResidents:currentResidents[key]||[],formerResidents:key==="Pearland, TX"?ownerOptions.filter(n=>n!=="Val"&&n!=="Matt"):formerResidents[key]||[]};
+  return {...l,currentResidents:currentResidents[key]||[],formerResidents:key==="Pearland, TX"?ownerOptions.filter(n=>n!=="Val"&&n!=="Matt"&&n!=="Austin"):formerResidents[key]||[]};
 });
 const modes = [{value:"current",label:"Current"},{value:"all",label:"All-Time"},{value:"past",label:"Past Locations"}];
 const locationsFor = (mode,owner="") => allLocations.filter(l=>{
@@ -313,7 +314,8 @@ export default function DirtyPMap() {
         const heading=document.createElement("strong");
         heading.textContent=label;
         const values=document.createElement("div");
-        values.textContent=location.city==="Pearland"&&label.startsWith("Former")?"Everyone who has played except Val and Matt":names.join(", ")||empty;
+        values.textContent=names.map(n=>n==="Matt"?"Matthew":n).join(", ")||empty;
+        if(location.city==="Pearland"&&label.startsWith("Current")) values.textContent+=" (tentative)";
         section.append(heading,values);
         popup.append(section);
       }
@@ -375,14 +377,14 @@ export default function DirtyPMap() {
             const names=(isCurrent?l.currentResidents:l.formerResidents).map(n=>n==="Matt"?"Matthew":n);
             return <button type="button" key={l.city+", "+l.state} onClick={()=>openCity(l)} className="dp-map-city-row">
               <i className={isCurrent?"dp-map-current-dot":"dp-map-past-dot"}/>
-              <span><strong>{l.city}, {l.state}</strong><small>{owner?(isCurrent?"Current residence":"Former residence"):l.city==="Pearland"?"All owners except Val and Matthew":names.join(", ")||"No residents recorded"}</small></span>
+              <span><strong>{l.city}, {l.state}</strong><small>{owner?(isCurrent?"Current residence":"Former residence"):names.join(", ")||"No residents recorded"}</small></span>
               <span className="dp-map-city-arrow" aria-hidden="true">↗</span>
             </button>;
           })}
           {!locations.length&&<p className="dp-map-empty-list">No confirmed locations in this view.</p>}
         </div>
       </details>
-      <p className="dp-map-archive-note">City-level locations only. Historical residence years have not been recorded. {(!owner||owner==="Austin")&&mode!=="current"&&"Austin also lived in Virginia; city not yet confirmed."}</p>
+      <p className="dp-map-archive-note">City-level locations only. Historical residence years have not been recorded. {(!owner||owner==="Austin")&&mode!=="past"&&"Austin’s current Pearland residence is tentative. "} {(!owner||owner==="Austin")&&mode!=="current"&&"Austin also lived in Virginia; city not yet confirmed."}</p>
       <style>{`
         .dp-map-redesign{border-radius:16px;}
         .dp-map-toolbar{padding:16px 18px 12px;}
