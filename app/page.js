@@ -1952,6 +1952,7 @@ export default async function Home() {
   const isRegularSeason = regularSeasonEnd > 0 && week <= regularSeasonEnd;
   const showPlayoffRace = isRegularSeason && !regularSeasonFinished(league);
   const completedChampion = getCompletedSeasonChampion(league);
+  const showSeasonWelcome = !completedChampion && week<=1 && currentTeams.length===10 && !unmatchedEspnOwners.length && completedCurrentMatchups.length===0;
   const postseasonGames = currentSeasonMatchups.filter(game =>
     n(game.matchup_period) > regularSeasonEnd &&
     (game.is_playoff || game.is_consolation)
@@ -2562,6 +2563,15 @@ export default async function Home() {
       </header>
 
 
+      {showSeasonWelcome && (
+        <section className="dp-season-welcome" aria-label={"Welcome to Dirty P "+season}>
+          <div className="dp-season-welcome-kicker">A NEW SEASON · YEAR {season-2014+1}</div>
+          <h2>Welcome to Dirty P {season}</h2>
+          <p>Ten owners. One championship. A new chapter in league history.</p>
+          <div className="dp-season-welcome-links"><Link href="/champions">Championship history →</Link><Link href="/goat">All-time GOAT rankings →</Link></div>
+        </section>
+      )}
+
       {/* ==========================================
           OWNER MAPPING WARNINGS
       ========================================== */}
@@ -3165,6 +3175,13 @@ export default async function Home() {
       ========================================== */}
 
       <style>{`
+        .dp-season-welcome{margin:16px 0 20px;padding:22px;border:1px solid var(--dp-gold-line);border-radius:15px;background:var(--dp-raised);}
+        .dp-season-welcome-kicker{font-size:10px;color:var(--dp-gold);font-weight:850;letter-spacing:.09em;margin-bottom:8px;}
+        .dp-season-welcome h2{margin:0;font-size:clamp(23px,4vw,34px);color:var(--dp-ink);line-height:1.15;}
+        .dp-season-welcome p{margin:8px 0 14px;font-size:13px;line-height:1.5;color:var(--dp-muted);}
+        .dp-season-welcome-links{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;font-weight:700;color:var(--dp-gold);}
+        .dp-season-welcome-links a{color:inherit;}
+
         .dp-header-history-links { display:flex; flex-wrap:wrap; align-items:flex-start; gap:4px 8px; margin-top:8px; font-size:12px; line-height:1.5; color:inherit; }
         .dp-header-history-links .dp-embedded-origin { margin:0; padding:0; }
         .dp-header-history-links .dp-embedded-origin[open] { flex-basis:100%; }
