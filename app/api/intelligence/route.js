@@ -36,7 +36,7 @@ export async function POST(req){
  const question=typeof body?.question==="string"?body.question.trim().slice(0,3000):"";
  if(!question)return reply({error:"Enter a question."},400);
  const token=process.env.AI_GATEWAY_API_KEY||process.env.VERCEL_OIDC_TOKEN;
- if(!token)return reply({error:"AI Gateway authentication is not configured on this deployment."},503);
+ if(!token){console.error("Intelligence: runtime AI Gateway credentials unavailable");return reply({error:"AI Gateway authentication is not configured on this deployment."},503);}
  try{
   const league=await getLeagueData(),data=buildResearchData(league),stocks=buildFranchiseStock(league);
   const nameMap=new Map(data.owners.map(o=>[o.id,o.name]));
