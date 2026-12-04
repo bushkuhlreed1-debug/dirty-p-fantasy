@@ -1,0 +1,82 @@
+"use client";
+import {useState} from "react";
+import Link from "next/link";
+
+const aliases={"reedo":"reed","tman":"tyler","plank":"austin","val":"valentin"};
+const words=s=>String(s).toLowerCase().replace(/[^a-z0-9 ]/g," ").split(/\s+/).filter(Boolean);
+const rate=r=>r.games?(r.wins+r.ties/2)/r.games:0;
+const average=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+const signed=n=>(n>0?"+":"")+n.toFixed(1);
+function summarize(data,lo,hi,ids){
+ const before=data.timeline.filter(s=>s.year<lo).at(-1),end=data.timeline.filter(s=>s.year<=hi).at(-1);
+ return data.owners.filter(o=>!ids.length||ids.includes(o.id)).map(o=>{
+  const rows=data.rows.filter(r=>r.ownerId===o.id&&r.year>=lo&&r.year<=hi&&r.wins+r.losses+r.ties>0);
+  const sum=k=>rows.reduce((a,r)=>a+(r[k]||0),0);
+  const wins=sum("wins"),losses=sum("losses"),ties=sum("ties"),games=wins+losses+ties;
+  const goat=(end?.rankings.find(r=>r.ownerId===o.id)?.score||0)-(before?.rankings.find(r=>r.ownerId===o.id)?.score||0);
+  const playoffs=rows.filter(r=>r.playoffs||r.finals||r.title).length,finals=rows.filter(r=>r.finals||r.title).length;
+  return {...o,wins,losses,ties,games,goat,playoffs,finals,titles:rows.filter(r=>r.title).length,seasons:rows.length,ppg:sum("pf")/Math.max(1,games)};
+ }).filter(r=>r.seasons);
+}
+function research(data,stocks,q,context){
+ const raw=q.toLowerCase(), tokens=words(q).map(w=>aliases[w]||w);
+ let ids=data.owners.filter(o=>{const [first,last]=words(o.name);return tokens.includes(first)||(last&&tokens.includes(last));}).map(o=>o.id);
+ if(!ids.length&&/\b(him|his|them|their|that owner|same owner|what about)\b/.test(raw))ids=context?.ids||[];
+ const years=[...q.matchAll(/\b20(?:1[4-9]|2[0-9]|3[0-9])\b/g)].map(x=>Number(x[0]));
+ const modern=/modern|since 2020/.test(raw),original=/original|early era/.test(raw);
+ let lo=2014,hi=data.year;
+ if(years.length>=2){lo=Math.min(...years);hi=Math.max(...years);}else if(years.length===1){if(/since|from|after/.test(raw))lo=years[0]+(/after/.test(raw)?1:0);else if(/before|through|until/.test(raw))hi=years[0]-(/before/.test(raw)?1:0);else lo=hi=years[0];}else if(modern)lo=2020;else if(original)hi=2019;else if(/last (?:3|three) seasons/.test(raw))lo=data.year-2;else if(/last (?:5|five) seasons/.test(raw))lo=data.year-4;else if(/\b(what about|same period)\b/.test(raw)&&context){lo=context.lo;hi=context.hi;}
+ hi=Math.min(hi,data.year);lo=Math.max(lo,2014);
+ const ctx={ids,lo,hi};const range=lo===hi?String(lo):lo+"–"+hi;
+ const response=(title,body,columns=[],rows=[])=>({title,body,columns,rows,ctx});
+ const selected=summarize(data,lo,hi,ids);
+ if(!selected.length)return response("No matching season data","Try an owner or year with archived results.");
+ if(/stock|momentum|rising|falling/.test(raw)){
+  const rows=stocks.filter(s=>ids.length?ids.includes(s.id):s.active).sort((a,b)=>b.value-a.value);
+  return response("Franchise stock market","Current index (0–100) and change versus previous played season. This is a momentum index, not GOAT points.",["Owner","Stock","Change"],rows.map(s=>[s.name,s.value.toFixed(1),s.change==null?"—":signed(s.change)]));
+ }
+ if(/\b(head.to.head|against|rivalry|versus|vs)\b/.test(raw)&&ids.length===2){
+  const [a,b]=ids, games=data.games.filter(g=>g.year>=lo&&g.year<=hi&&((g.home===a&&g.away===b)||(g.home===b&&g.away===a)));
+  const names=ids.map(id=>data.owners.find(o=>o.id===id).name),w=games.filter(g=>g.winner===a).length,l=games.filter(g=>g.winner===b).length;
+  return response(names.join(" vs. "),range+" completed regular-season meetings: "+w+"–"+l+" with "+(games.length-w-l)+" ties.",["Season","Matchup","Score"],games.slice(-20).reverse().map(g=>[g.year,g.week,(g.home===a?g.hs:g.as).toFixed(2)+" – "+(g.home===a?g.as:g.hs).toFixed(2)]));
+ }
+ if(/turnaround|improv|declin|downfall|era comparison|regress/.test(raw)){
+  const early=summarize(data,2014,2019,ids),late=summarize(data,2020,data.year,ids);
+  let rows=early.map(a=>{const b=late.find(o=>o.id===a.id);return b?{name:a.name,a:rate(a)*100,b:rate(b)*100,d:(rate(b)-rate(a))*100,ga:a.games,gb:b.games}:null;}).filter(Boolean).sort((a,b)=>/declin|downfall|regress/.test(raw)?a.d-b.d:b.d-a.d);
+  return response("Franchise trajectory","2014–2019 versus 2020–"+data.year+"; regular-season win percentage, including ties as half wins. Both sample sizes are shown.",["Owner","Early","Modern","Change","Games"],rows.map(r=>[r.name,r.a.toFixed(1)+"%",r.b.toFixed(1)+"%",signed(r.d)+" pp",r.ga+" / "+r.gb]));
+ }
+ if(/\b(three|3|five|5).{0,15}(year|season).{0,18}(run|stretch|peak)|peak|dynasty/.test(raw)){
+  const length=/five|\b5\b/.test(raw)?5:3;const candidates=[];
+  for(let y=lo;y+length-1<=Math.min(hi,data.year-1);y++){
+   for(const r of summarize(data,y,y+length-1,ids))if(r.seasons===length)candidates.push({...r,start:y,end:y+length-1});
+  }
+  candidates.sort((a,b)=>b.goat-a.goat||rate(b)-rate(a));const seen=new Set(),rows=candidates.filter(r=>{if(seen.has(r.id))return false;seen.add(r.id);return true;});
+  return response("Best "+length+"-season stretches","Ranked by GOAT points earned across consecutive completed seasons; the ongoing season is excluded.",["Owner","Era","GOAT","Win %"],rows.map(r=>[r.name,r.start+"–"+r.end,r.goat,(rate(r)*100).toFixed(1)+"%"]));
+ }
+ if(/luck|unluck|highest scor.*loss|close games/.test(raw)){
+  const perOwner=selected.map(o=>{const games=data.games.filter(g=>g.year>=lo&&g.year<=hi&&(g.home===o.id||g.away===o.id));const weeks=new Map();for(const g of data.games){if(g.year<lo||g.year>hi)continue;const k=g.year+":"+g.week;const m=weeks.get(k)||new Map();m.set(g.home,g.hs);m.set(g.away,g.as);weeks.set(k,m);}
+   let expected=0,actual=0,count=0;for(const g of games){const own=g.home===o.id?g.hs:g.as;const m=weeks.get(g.year+":"+g.week);const others=[...m].filter(([id])=>id!==o.id).map(([,s])=>s);if(!others.length)continue;expected+=others.reduce((a,s)=>a+(own>s?1:own===s?.5:0),0)/others.length;actual+=g.winner===o.id?1:g.winner===null?.5:0;count++;}
+   return {...o,actual,expected,d:actual-expected,count};}).filter(o=>o.count>0).sort((a,b)=>a.d-b.d);
+  return response("Schedule luck · "+range,"Expected wins compare each completed weekly score against all recorded opponents that week; negative values indicate fewer actual wins than all-play expectation. Not a causal measure.",["Owner","Actual","Expected","Difference"],perOwner.map(r=>[r.name,r.actual.toFixed(1),r.expected.toFixed(1),signed(r.d)]));
+ }
+ if(/drought|last championship|last title|last playoff/.test(raw)){
+  const field=/playoff/.test(raw)?"playoffs":/final|appearance/.test(raw)?"finals":"title";
+  const rows=selected.map(o=>{const yrs=data.rows.filter(r=>r.ownerId===o.id&&r.year>=lo&&r.year<=hi&&r[field]).map(r=>r.year);const last=yrs.length?Math.max(...yrs):null;return {name:o.name,last,years:last===null?null:hi-last};}).sort((a,b)=>(b.years??-1)-(a.years??-1));
+  return response("Postseason droughts · "+range,"Years since the most recent "+field+" result in the selected period; never means no recorded result in this range.",["Owner","Most recent","Years"],rows.map(r=>[r.name,r.last??"Never",r.years??"—"]));
+ }
+ if(!/best|worst|rank|goat|win|record|champion|title|playoff|final|compare|owner|scor|point|career|era|season|how many|what about/.test(raw)&&!ids.length)return response("Try a supported research question","This first version uses a statistical query engine, not an unrestricted AI model. Try one of the example questions or include an owner, year and metric.");
+ const metric=/conversion|pressure|playoff efficiency/.test(raw)?"conversion":/win percentage|win rate|winning percentage|winningest|regular.season/.test(raw)?"rate":/championship|titles/.test(raw)&&!/goat/.test(raw)?"titles":/playoff/.test(raw)&&!/goat/.test(raw)?"playoffs":/scoring|points per game/.test(raw)?"ppg":"goat";
+ const value=r=>metric==="conversion"?(r.playoffs?r.finals/r.playoffs:0):metric==="rate"?rate(r):r[metric];
+ selected.sort((a,b)=>(/worst|least|lowest/.test(raw)?value(a)-value(b):value(b)-value(a))||b.goat-a.goat);
+ const label={goat:"GOAT points",rate:"Win percentage",titles:"Titles",playoffs:"Playoff appearances",ppg:"Points per game (unadjusted)",conversion:"Finals conversion"}[metric];
+ return response(label+" · "+range,"Ranked by "+label.toLowerCase()+". GOAT points are earned within the selected years using the existing scoring timeline; current-season figures reflect recorded results.",["Owner","Record","Win %","GOAT","Titles","Playoffs",...(metric==="conversion"?["Finals %"]:metric==="ppg"?["PPG"]:[])],selected.map(r=>[r.name,r.wins+"-"+r.losses+(r.ties?"-"+r.ties:""),(rate(r)*100).toFixed(1)+"%",r.goat,r.titles,r.playoffs,...(metric==="conversion"?[r.playoffs?(100*r.finals/r.playoffs).toFixed(1)+"%":"—"]:metric==="ppg"?[r.ppg.toFixed(2)]:[])]));
+}
+const prompts=["Who has the most GOAT points since 2020?","Who had the biggest franchise turnaround?","Who had the greatest five-year stretch?","Who has been the unluckiest owner?","Compare Reedo and Austin since 2020","Reedo vs Tman head to head","Who has the longest championship drought?","Which franchise stock is rising?"];
+export default function ResearchConsole({data,stocks}){
+ const [q,setQ]=useState(""),[answers,setAnswers]=useState([]);
+ function ask(question){if(!question.trim())return;const result=research(data,stocks,question,answers.at(-1)?.result.ctx);setAnswers(a=>[...a,{question,result}].slice(-12));setQ("");}
+ return <section className="section-block"><form onSubmit={e=>{e.preventDefault();ask(q);}} className="dp-panel" style={{padding:16}}><label htmlFor="dp-question" style={{fontWeight:700}}>Ask a question</label><div style={{display:"flex",gap:8,marginTop:8}}><input id="dp-question" value={q} onChange={e=>setQ(e.target.value)} placeholder="Compare owners, eras, records..." style={{minWidth:0,flex:1,padding:12,border:"1px solid var(--dp-line)",borderRadius:8,fontSize:16,color:"inherit",background:"var(--dp-white)"}}/><button type="submit" disabled={!q.trim()} style={{padding:"10px 14px",borderRadius:8,border:0,background:"#276341",color:"#fff",fontWeight:700}}>Ask</button></div><p style={{fontSize:12,color:"var(--dp-muted)"}}>Statistical research · actual league data · supported question types below</p><div style={{display:"flex",flexWrap:"wrap",gap:7}}>{prompts.map(p=><button type="button" key={p} onClick={()=>ask(p)} style={{background:"var(--dp-white)",border:"1px solid var(--dp-line)",color:"inherit",padding:"8px 10px",borderRadius:8,textAlign:"left",cursor:"pointer"}}>{p}</button>)}<button type="button" onClick={()=>ask(prompts[Math.floor(Math.random()*prompts.length)])} style={{background:"#276341",color:"white",border:0,padding:"8px 12px",borderRadius:8}}>Surprise me</button></div></form>
+ {answers.slice().reverse().map(({question,result},i)=><article key={answers.length-i} className="dp-panel" style={{marginTop:14,padding:16}}><p className="eyebrow">{question}</p><h2 style={{fontSize:19}}>{result.title}</h2><p style={{fontSize:14,lineHeight:1.6}}>{result.body}</p>{result.rows.length>0&&<div style={{overflowX:"auto"}}><table style={{borderCollapse:"collapse",width:"100%",fontSize:13,whiteSpace:"nowrap"}}><thead><tr>{result.columns.map(c=><th key={c} style={{textAlign:"left",padding:8,borderBottom:"1px solid var(--dp-line)"}}>{c}</th>)}</tr></thead><tbody>{result.rows.map((r,j)=><tr key={j}>{r.map((v,k)=><td key={k} style={{padding:8,borderBottom:"1px solid var(--dp-line)"}}>{v}</td>)}</tr>)}</tbody></table></div>}</article>)}
+ {answers.length>0&&<button type="button" onClick={()=>setAnswers([])} style={{marginTop:12,padding:8}}>Clear research history</button>}
+ <p style={{fontSize:12,color:"var(--dp-muted)"}}>Questions are matched to supported statistical calculations. Unrestricted AI conversation is not enabled. <Link href="/goat">See official GOAT rankings →</Link></p></section>;
+}
