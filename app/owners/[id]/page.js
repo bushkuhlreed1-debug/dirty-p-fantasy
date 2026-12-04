@@ -1,4 +1,6 @@
 import { careerMilestones } from "../../../lib/careerMilestones";
+import { buildFranchiseStock } from "../../../lib/discoveryResearch";
+import { OwnerStockHistory } from "../../components/FranchiseStock";
 import Link from "next/link";
 import HomeCategory from "../../components/HomeCategory";
 import { supabase } from "../../../lib/supabase";
@@ -1056,6 +1058,8 @@ export default async function OwnerProfile({ params }) {
         </div>
         <p className="dp-legacy-summary">{careerSummary}</p>
       </section>
+
+      <OwnerStockHistory stock={buildFranchiseStock(leagueData).find(s=>s.id===ownerId)} />
 
       {/* PAGE NAV */}
 
