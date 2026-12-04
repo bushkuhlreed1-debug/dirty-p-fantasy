@@ -382,6 +382,48 @@ function calculateQualifyingWins(games) {
 // GOAT OWNER CARD
 // ======================================================
 
+function GoatPointsBreakdown({ owner }) {
+  const rows = [
+    {label:"Regular-season wins",count:owner.wins,rate:GOAT_POINTS.REGULAR_WIN,points:owner.regularWinPoints},
+    {label:"Playoff appearances",count:owner.playoffAppearances,rate:GOAT_POINTS.PLAYOFF_APPEARANCE,points:owner.playoffAppearancePoints},
+    {label:"Semifinal / championship wins",count:owner.qualifyingPlayoffWins,rate:GOAT_POINTS.PLAYOFF_WIN,points:owner.playoffWinPoints},
+    {label:"Finals appearances",count:owner.finalsAppearances,rate:GOAT_POINTS.CHAMPIONSHIP_APPEARANCE,points:owner.finalsPoints},
+    {label:"Championship titles",count:owner.championships,rate:GOAT_POINTS.CHAMPIONSHIP,points:owner.championshipPoints},
+    {label:"Third-place game wins",count:owner.thirdPlaceCount,rate:GOAT_POINTS.THIRD_PLACE_WIN,points:owner.thirdPlacePoints},
+    {label:"Regular-season points leader",count:owner.pointsLeaderYears.length,rate:GOAT_POINTS.REGULAR_POINTS_LEADER,points:owner.pointsLeaderBonus,years:owner.pointsLeaderYears},
+    {label:"Best regular-season record",count:owner.bestRecordYears.length,rate:GOAT_POINTS.BEST_REGULAR_RECORD,points:owner.bestRecordBonus,years:owner.bestRecordYears},
+  ];
+  return (
+    <HomeCategory category={"points-"+owner.id} preferenceScope="goat-breakdown" className="dp-goat-breakdown" defaultOpen={true}>
+      <summary className="dp-goat-breakdown-summary"><strong>GOAT Points Breakdown</strong><span>{owner.goatScore} pts</span></summary>
+      <table className="dp-goat-breakdown-table" aria-label={"GOAT points breakdown for "+owner.name}>
+        <thead><tr><th scope="col">Achievement</th><th scope="col">Earned</th><th scope="col">Points</th></tr></thead>
+        <tbody>{rows.map(row=><tr key={row.label}><th scope="row">{row.label}{row.years?.length>0&&<small>{row.years.join(", ")}</small>}</th><td>{row.count} × {row.rate}</td><td className="dp-goat-breakdown-points">+{row.points}</td></tr>)}</tbody>
+        <tfoot><tr><th scope="row" colSpan={2}>Total GOAT Points</th><td>{owner.goatScore}</td></tr></tfoot>
+      </table>
+      <style>{`
+        .dp-goat-breakdown { margin:0 16px 14px; min-width:0; border:1px solid var(--dp-line); border-radius:12px; overflow:hidden; background:var(--dp-raised); }
+        .dp-goat-breakdown-summary { display:flex; align-items:center; gap:10px; padding:12px; cursor:pointer; list-style:none; }
+        .dp-goat-breakdown-summary::-webkit-details-marker {display:none;}
+        .dp-goat-breakdown-summary strong {font-size:14px; flex:1;}
+        .dp-goat-breakdown-summary span {font-size:12px; font-weight:800;color:var(--dp-gold);white-space:nowrap;}
+        .dp-goat-breakdown-summary::after {content:"▾";color:var(--dp-muted);}
+        .dp-goat-breakdown[open]>.dp-goat-breakdown-summary::after {content:"▴";}
+        .dp-goat-breakdown-table {width:100%; border-collapse:collapse; table-layout:fixed; font-size:12px; font-variant-numeric:tabular-nums;}
+        .dp-goat-breakdown-table th,.dp-goat-breakdown-table td {padding:9px 10px; border-top:1px solid var(--dp-line);vertical-align:middle; text-align:right;}
+        .dp-goat-breakdown-table th:first-child {text-align:left; width:54%; overflow-wrap:break-word;}
+        .dp-goat-breakdown-table thead th {font-size:10px; text-transform:uppercase; color:var(--dp-muted);}
+        .dp-goat-breakdown-table tbody th {font-weight:600; color:var(--dp-ink);}
+        .dp-goat-breakdown-table tbody th small {display:block; color:var(--dp-muted);font-size:10px; margin-top:3px;}
+        .dp-goat-breakdown-table td {white-space:nowrap;}
+        .dp-goat-breakdown-points {font-weight:750; color:var(--dp-gold);}
+        .dp-goat-breakdown-table tfoot {font-weight:850;background:var(--dp-soft);color:var(--dp-ink);}
+        @media(max-width:450px){.dp-goat-breakdown{margin:0 8px 12px;}.dp-goat-breakdown-table th,.dp-goat-breakdown-table td{padding:9px 6px;}.dp-goat-breakdown-table{font-size:11px;}}
+      `}</style>
+    </HomeCategory>
+  );
+}
+
 function GoatOwnerCard({
   owner,
   rank,
@@ -428,6 +470,8 @@ function GoatOwnerCard({
           <strong>{owner.goatScore}</strong>
         </div>
       </div>
+
+      <GoatPointsBreakdown owner={owner} />
 
       {/* CAREER LONGEVITY AND REGULAR SEASON */}
 
@@ -500,12 +544,6 @@ function GoatOwnerCard({
             {owner.qualifyingPlayoffWins}
           </strong>
         </div>
-      </div>
-
-      <div className="owner-record" style={{gridTemplateColumns:"repeat(3,minmax(0,1fr))"}}>
-        <div><span>THIRD-PLACE WINS</span><strong>{owner.thirdPlaceCount}×</strong><small>+{owner.thirdPlacePoints} pts</small></div>
-        <div><span>REG. SEASON POINTS LEADER</span><strong>{owner.pointsLeaderYears.length}×</strong><small>{owner.pointsLeaderYears.join(", ") || "—"} · +{owner.pointsLeaderBonus} pts</small></div>
-        <div><span>BEST REG. SEASON RECORD</span><strong>{owner.bestRecordYears.length}×</strong><small>{owner.bestRecordYears.join(", ") || "—"} · +{owner.bestRecordBonus} pts</small></div>
       </div>
 
       {/* FOOTER */}
