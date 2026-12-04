@@ -1,7 +1,6 @@
 import { revalidateTag } from "next/cache";
 import { getEspnLeague } from "../../../../lib/espn";
-import { getEspnLiveScoreMap } from "../../../../lib/espnLiveScore";
-import { buildOwnerLookup, findSupabaseOwner } from "../../../../lib/leagueData";
+import { savedPlayerWeeks, readPlayerWeek } from "../../../../lib/playerWeekArchive";
 import { supabaseAdmin } from "../../../../lib/supabaseAdmin";
 
 export const dynamic = "force-dynamic";
@@ -29,42 +28,21 @@ export async function GET(request) {
     for (const week of league.scoringPeriodsByMatchup[period] ?? [period]) weeks.push({ week, period, teamIds });
   }
 
-  const owners = await supabaseAdmin.from("owners").select("id,name");
-  if (owners.error) throw owners.error;
-  const lookup = buildOwnerLookup(owners.data);
-  const teams = new Map(league.teams.map(team => [team.espnTeamId, team]));
-  const totals = new Map();
-  // Build every week before writing so an unavailable lineup cannot publish a partial season.
-  for (let i = 0; i < weeks.length; i += 3) {
-    const batch = weeks.slice(i, i + 3);
-    const maps = await Promise.all(batch.map(({ week, period }) =>
-      getEspnLiveScoreMap(season, week, { matchupRostersOnly: true, matchupPeriod: period })));
-    for (const [index, { week, teamIds }] of batch.entries()) {
-      for (const id of teamIds) {
-        const team = teams.get(id);
-        const owner = findSupabaseOwner(lookup, team?.ownerName);
-        const starters = maps[index].get(id)?.starters;
-        if (!owner || !starters?.length || starters.every(player => player.actualPoints == null)) {
-          throw new Error(`Incomplete Week ${week} data for team ${id}`);
-        }
-        for (const player of starters) {
-          if (!player.playerId) throw new Error("Missing ESPN player ID");
-          const playerKey = `${owner.id}:${player.playerId}`;
-          const row = totals.get(playerKey) ?? {
-            season_year: season, owner_id: owner.id, espn_player_id: player.playerId,
-            player_name: player.name, position: player.position, dirty_p_team_name: team.teamName,
-            started_points: 0, games_started: 0, best_week: null, best_week_points: null,
-          };
-          const points = player.actualPoints ?? 0;
-          row.started_points = Math.round((row.started_points + points) * 100) / 100;
-          row.games_started++;
-          if (row.best_week_points === null || points > row.best_week_points) {
-            row.best_week_points = points;
-            row.best_week = week;
-          }
-          totals.set(playerKey, row);
-        }
-      }
+  const savedWeeks=await savedPlayerWeeks(season);
+  const missing=weeks.filter(w=>!savedWeeks.has(Number(w.week))).map(w=>w.week);
+  if(missing.length)return Response.json({season,status:"awaiting verified weekly archive",missing});
+  const totals=new Map();
+  for(const {week} of weeks){
+    const rows=await readPlayerWeek(season,Number(week));
+    if(rows.length!==savedWeeks.get(Number(week)))throw Error("Archived Week "+week+" row count mismatch");
+    for(const p of rows){
+      const playerKey=p.owner_id+":"+p.espn_player_id;
+      const row=totals.get(playerKey)??{season_year:season,owner_id:p.owner_id,espn_player_id:p.espn_player_id,player_name:p.player_name,position:p.position,dirty_p_team_name:p.dirty_p_team_name,started_points:0,games_started:0,best_week:null,best_week_points:null};
+      const points=Number(p.fantasy_points);
+      row.started_points=Math.round((row.started_points+points)*100)/100;
+      row.games_started++;
+      if(row.best_week_points===null||points>row.best_week_points){row.best_week_points=points;row.best_week=week;}
+      totals.set(playerKey,row);
     }
   }
   const seasonRow = await supabaseAdmin.from("seasons").upsert({year:season},{onConflict:"year",ignoreDuplicates:true});
