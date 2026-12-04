@@ -7,6 +7,7 @@ import SeasonAllStars from "./SeasonAllStars";
 import WeeklyHighScores from "./WeeklyHighScores";
 import { buildWeeklyHighScores } from "../../lib/weeklyHighScores";
 import { buildWeekHistory } from "../../lib/weekHistory";
+import HomeCategory from "../components/HomeCategory";
 
 export const dynamic = "force-dynamic";
 
@@ -476,7 +477,7 @@ function RecordSection({
   children,
 }) {
   return (
-    <details className="owners-section dp-home-category">
+    <HomeCategory category={title.toLowerCase().replace(/[^a-z0-9]+/g,"-")} preferenceScope="records" className="owners-section">
       <summary className="section-heading dp-home-category-toggle">
         <div>
           <p className="eyebrow">
@@ -494,7 +495,7 @@ function RecordSection({
       <div className="owners-grid">
         {children}
       </div>
-    </details>
+    </HomeCategory>
   );
 }
 
@@ -1268,8 +1269,8 @@ export default async function RecordsPage() {
       </nav>
 
       {featuredMoment && (
-        <details className="owners-section dp-record-history-disclosure" id="this-week-in-history" style={{scrollMarginTop:16}}>
-          <summary className="section-heading" style={{cursor:"pointer",listStyle:"none",alignItems:"center",gap:8}}><div><p className="eyebrow">FROM THE ARCHIVE</p><h2>This Week in Dirty P History</h2></div><span style={{whiteSpace:"nowrap"}}>Week {historyWeek} <span className="dp-record-history-chevron" aria-hidden="true">⌄</span></span></summary>
+        <HomeCategory category="weekly-history" preferenceScope="records" className="owners-section dp-record-history-disclosure" id="this-week-in-history" style={{scrollMarginTop:16}}>
+          <summary className="section-heading dp-home-category-toggle"><div><p className="eyebrow">FROM THE ARCHIVE</p><h2>This Week in Dirty P History</h2></div><span>Week {historyWeek}</span></summary>
           <style>{`
             .dp-record-history-disclosure > summary::-webkit-details-marker { display:none; }
             .dp-record-history-chevron { display:inline-block; margin-left:4px; transition:transform .15s ease; }
@@ -1284,7 +1285,7 @@ export default async function RecordsPage() {
               {weekMoments.filter(m=>m.key!==featuredMoment.key).map(m=><div key={m.key} style={{paddingTop:12,marginTop:12,borderTop:"1px solid var(--dp-line)"}}><small>{m.year} · {m.label}</small><h4 style={{margin:"4px 0"}}>{m.title}</h4><p>{m.detail}</p></div>)}
             </details>}
           </article>
-        </details>
+        </HomeCategory>
       )}
 
       {/* WEEKLY RECORDS */}
@@ -1401,7 +1402,7 @@ export default async function RecordsPage() {
 
       <RecordSection
         eyebrow="SINGLE SEASON"
-        title="Season Records"
+        title="Single-Season Records"
         subtitle="Best record requires a completed season"
       >
 
@@ -1663,7 +1664,7 @@ export default async function RecordsPage() {
 
       <RecordSection
         eyebrow="STREAKS"
-        title="Historic Streaks"
+        title="Winning & Losing Streaks"
         subtitle="Includes current streaks"
       >
 
@@ -1706,7 +1707,7 @@ export default async function RecordsPage() {
       {/* LUCK RANKINGS — CLOSED BY DEFAULT BELOW THE RECORD BOOK */}
 
       <section className="owners-section" id="luck-rankings">
-        <details className="dp-feature-disclosure">
+        <HomeCategory category="luck-rankings" preferenceScope="records" className="dp-feature-disclosure">
           <summary>
             <span className="dp-feature-disclosure-icon" aria-hidden="true">🍀</span>
             <span className="dp-feature-disclosure-copy">
@@ -1722,7 +1723,7 @@ export default async function RecordsPage() {
               <Link href="/records/luck">Open full Luck Rankings →</Link>
             </div>
           </div>
-        </details>
+        </HomeCategory>
       </section>
 
       {/* FOOTER */}
