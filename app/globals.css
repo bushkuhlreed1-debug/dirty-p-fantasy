@@ -3315,3 +3315,46 @@ body .dp-home-hero {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+
+/* Compact league dashboards: shared, readable disclosure rows. */
+.dp-season-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; padding:5px; margin:16px 0 20px; border:1px solid var(--dp-pear-line); border-radius:13px; background:var(--dp-soft); }
+.dp-season-tabs button { appearance:none; border:1px solid transparent; border-radius:9px; background:transparent; color:var(--dp-ink); padding:10px 4px; font:inherit; cursor:pointer; min-width:0; }
+.dp-season-tabs button strong,.dp-season-tabs button small { display:block; line-height:1.3; }
+.dp-season-tabs button strong { font-size:clamp(11px,2.5vw,14px); font-weight:750; }
+.dp-season-tabs button small { font-size:10px; color:var(--dp-muted); margin-top:3px; }
+.dp-season-tabs button[aria-selected="true"] { background:var(--dp-pear-dark); color:#fff; border-color:var(--dp-pear-dark); }
+.dp-season-tabs button[aria-selected="true"] small { color:#e3efdc; }
+.dp-season-tabs button:disabled { cursor:default; color:var(--dp-muted); opacity:.75; }
+.dp-season-panel[hidden] { display:none !important; }
+.dp-season-phase-note { color:var(--dp-muted); font-size:13px; margin:0 0 14px; }
+.dp-season-review-links { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:8px; }
+.dp-season-review-links a { padding:12px; border:1px solid var(--dp-line); border-radius:9px; color:var(--dp-pear-ink); background:var(--dp-white); font-size:13px; font-weight:650; text-decoration:none; }
+
+.dp-directory-list { display:grid; gap:7px; }
+.dp-home-category.dp-directory-owner { margin:0; min-width:0; }
+.dp-home-category.dp-directory-owner > .dp-directory-row { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(40px,.55fr) minmax(65px,.9fr) minmax(35px,.55fr); gap:8px; align-items:center; min-height:64px; padding:11px 30px 11px 12px; border:1px solid var(--dp-line); border-radius:10px; background:var(--dp-white); }
+.dp-home-category.dp-goat-row > .dp-goat-directory-row { grid-template-columns:36px minmax(0,1fr) minmax(65px,auto); }
+.dp-home-category.dp-directory-owner > .dp-directory-row::after { right:12px; width:7px; height:7px; }
+.dp-home-category.dp-directory-owner[open] > .dp-directory-row { margin-bottom:6px; border-color:var(--dp-pear-line); background:var(--dp-pear-wash); }
+.dp-directory-name { min-width:0; }
+.dp-directory-name strong { display:block; font-size:14px; line-height:1.25; overflow-wrap:anywhere; color:var(--dp-ink); }
+.dp-directory-name small,.dp-directory-stat small { display:block; font-size:10px; color:var(--dp-muted); line-height:1.25; margin-top:3px; overflow-wrap:anywhere; }
+.dp-directory-stat { text-align:center; font-variant-numeric:tabular-nums; }
+.dp-directory-stat b { display:block; color:var(--dp-ink); font-size:14px; line-height:1.25; margin-top:3px; }
+.dp-directory-title b,.dp-directory-rank-first { color:var(--dp-gold); }
+.dp-directory-rank { color:var(--dp-muted); font-size:14px; font-weight:800; text-align:center; }
+.dp-directory-rank-first { font-size:19px; }
+.dp-directory-detail { margin:0 0 8px; }
+.dp-home-category > .dp-home-category-toggle.section-heading { gap:8px; align-items:center; padding:12px 38px 12px 13px; border-color:var(--dp-line); }
+.dp-home-category > .dp-home-category-toggle.section-heading h2 { font-size:clamp(16px,2.7vw,21px); border:0; padding:0; margin:0; line-height:1.25; }
+.dp-home-category > .dp-home-category-toggle.section-heading .eyebrow { font-size:9px; margin:0 0 3px; }
+.dp-home-category > .dp-home-category-toggle.section-heading > span,.dp-home-category > .dp-home-category-toggle.section-heading > a { font-size:11px; line-height:1.3; color:var(--dp-muted); }
+.dp-home-category:focus-within > summary:focus-visible,.dp-season-tabs button:focus-visible { outline:2px solid var(--dp-pear-ink); outline-offset:2px; }
+@media (max-width:480px) {
+  .dp-home-category.dp-directory-owner > .dp-directory-row { gap:5px; padding-left:9px; padding-right:25px; }
+  .dp-home-category.dp-goat-row > .dp-goat-directory-row { grid-template-columns:28px minmax(0,1fr) 65px; }
+  .dp-directory-name strong,.dp-directory-stat b { font-size:12px; }
+  .dp-directory-name small,.dp-directory-stat small { font-size:9px; }
+  .dp-home-category.dp-directory-owner > .dp-directory-row::after { right:9px; }
+}
