@@ -395,8 +395,8 @@ function GoatPointsBreakdown({ owner }) {
   ].sort((a,b)=>b.points-a.points);
   const maxPoints = Math.max(1,...rows.map(row=>row.points));
   return (
-    <section className="dp-goat-breakdown" aria-label={"GOAT points breakdown for "+owner.name}>
-      <div className="dp-goat-breakdown-heading"><strong>GOAT Points Breakdown</strong><span>{owner.goatScore} pts</span></div>
+    <HomeCategory category={"points-"+owner.id} preferenceScope="goat-breakdown-bars" className="dp-goat-breakdown" defaultOpen={false} aria-label={"GOAT points breakdown for "+owner.name}>
+      <summary className="dp-goat-breakdown-heading"><strong>GOAT Points Breakdown</strong><span>{owner.goatScore} pts</span></summary>
       <div className="dp-goat-breakdown-body">
         {rows.map(row=>(
           <div className="dp-goat-breakdown-row" key={row.label}>
@@ -411,7 +411,12 @@ function GoatPointsBreakdown({ owner }) {
       </div>
       <style>{`
         .dp-goat-breakdown {margin:0 16px 14px;min-width:0;border:1px solid var(--dp-line);border-radius:12px;overflow:hidden;background:var(--dp-raised);}
-        .dp-goat-breakdown-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-bottom:1px solid var(--dp-line);}
+        .dp-goat-breakdown-heading {display:flex;align-items:center;gap:8px;padding:12px 14px;cursor:pointer;list-style:none;}
+        .dp-goat-breakdown-heading::-webkit-details-marker {display:none;}
+        .dp-goat-breakdown-heading strong {flex:1;}
+        .dp-goat-breakdown-heading::after {content:"▾";color:var(--dp-muted);}
+        .dp-goat-breakdown[open]>.dp-goat-breakdown-heading {border-bottom:1px solid var(--dp-line);}
+        .dp-goat-breakdown[open]>.dp-goat-breakdown-heading::after {content:"▴";}
         .dp-goat-breakdown-heading strong {font-size:14px;color:var(--dp-ink);}
         .dp-goat-breakdown-heading span {font-size:13px;font-weight:800;color:var(--dp-gold);white-space:nowrap;}
         .dp-goat-breakdown-body {padding:14px;display:grid;gap:14px;font-variant-numeric:tabular-nums;}
@@ -427,7 +432,7 @@ function GoatPointsBreakdown({ owner }) {
         .dp-goat-breakdown-total b {font-size:20px;color:var(--dp-gold);}
         @media(max-width:450px){.dp-goat-breakdown{margin:0 8px 12px;}.dp-goat-breakdown-heading,.dp-goat-breakdown-body{padding:12px;}}
       `}</style>
-    </section>
+    </HomeCategory>
   );
 }
 
