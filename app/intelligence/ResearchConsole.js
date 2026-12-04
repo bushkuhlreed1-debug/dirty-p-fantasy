@@ -40,10 +40,36 @@ function research(data,stocks,q,context){
   const names=ids.map(id=>data.owners.find(o=>o.id===id).name),w=games.filter(g=>g.winner===a).length,l=games.filter(g=>g.winner===b).length;
   return response(names.join(" vs. "),range+" completed regular-season meetings: "+w+"–"+l+" with "+(games.length-w-l)+" ties.",["Season","Matchup","Score"],games.slice(-20).reverse().map(g=>[g.year,g.week,(g.home===a?g.hs:g.as).toFixed(2)+" – "+(g.home===a?g.as:g.hs).toFixed(2)]));
  }
- if(/turnaround|improv|declin|downfall|era comparison|regress/.test(raw)){
-  const early=summarize(data,2014,2019,ids),late=summarize(data,2020,data.year,ids);
-  let rows=early.map(a=>{const b=late.find(o=>o.id===a.id);return b?{name:a.name,a:rate(a)*100,b:rate(b)*100,d:(rate(b)-rate(a))*100,ga:a.games,gb:b.games}:null;}).filter(Boolean).sort((a,b)=>/declin|downfall|regress/.test(raw)?a.d-b.d:b.d-a.d);
-  return response("Franchise trajectory","2014–2019 versus 2020–"+data.year+"; regular-season win percentage, including ties as half wins. Both sample sizes are shown.",["Owner","Early","Modern","Change","Games"],rows.map(r=>[r.name,r.a.toFixed(1)+"%",r.b.toFixed(1)+"%",signed(r.d)+" pp",r.ga+" / "+r.gb]));
+ if(/turnaround|improv|declin|downfall|era comparison|regress|reversal|comeback|resurgence|collapse/.test(raw)){
+  const decline=/declin|downfall|regress|collapse/.test(raw);
+  const seasonComplete=data.rows.some(r=>r.year===data.year&&r.title);
+  const cutoff=Math.min(hi,seasonComplete?data.year:data.year-1);
+  const requestedLength=raw.match(/\b(2|3|4|5|6|7|two|three|four|five|six|seven)[ -](?:year|season)/);
+  const lengths=requestedLength?[Number(requestedLength[1])||({two:2,three:3,four:4,five:5,six:6,seven:7})[requestedLength[1]]]:[2,3,4,5,6];
+  const results=[];
+  for(const o of selected){
+   const history=new Map(data.rows.filter(r=>r.ownerId===o.id&&r.year>=lo&&r.year<=cutoff&&r.wins+r.losses+r.ties>0).map(r=>[r.year,r]));
+   const window=(start,len)=>{
+    const rows=Array.from({length:len},(_,i)=>history.get(start+i));
+    if(rows.some(r=>!r))return null;
+    const wins=rows.reduce((a,r)=>a+r.wins+r.ties/2,0),games=rows.reduce((a,r)=>a+r.wins+r.losses+r.ties,0);
+    if(games<Math.max(16,len*8))return null;
+    return {start,end:start+len-1,games,pct:100*wins/games};
+   };
+   let best=null;
+   for(const len of lengths){
+    for(let split=lo+len;split+len-1<=cutoff;split++){
+     const a=window(split-len,len),b=window(split,len);
+     if(!a||!b)continue;
+     const change=b.pct-a.pct,score=decline?-change:change;
+     if(score<=0)continue;
+     if(!best||score>best.score+1e-8||(Math.abs(score-best.score)<1e-8&&len>best.len))best={name:o.name,a,b,change,score,len};
+    }
+   }
+   if(best)results.push(best);
+  }
+  results.sort((a,b)=>b.score-a.score||b.len-a.len||a.name.localeCompare(b.name));
+  return response(decline?"Biggest sustained franchise declines":"Biggest sustained franchise turnarounds","Automatically searches each owner's history for the largest "+(decline?"drop":"increase")+" in regular-season win rate between adjacent, equally long periods of "+(requestedLength?lengths[0]:"2–6")+" completed consecutive seasons. Each side must have at least 16 games and average at least eight games per season. No preset era boundaries or single-season swings; former owners are eligible for their historical results. This measures win-rate change, not GOAT points. "+(seasonComplete?"":"The ongoing season is excluded."),["Owner","Before","After","Win-rate change","Games"],results.map(r=>[r.name,r.a.start+"–"+r.a.end+": "+r.a.pct.toFixed(1)+"%",r.b.start+"–"+r.b.end+": "+r.b.pct.toFixed(1)+"%",signed(r.change)+" pp",r.a.games+" / "+r.b.games]));
  }
  if(/\b(three|3|five|5).{0,15}(year|season).{0,18}(run|stretch|peak)|peak|dynasty/.test(raw)){
   const length=/five|\b5\b/.test(raw)?5:3;const candidates=[];
