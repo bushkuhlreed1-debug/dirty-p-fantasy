@@ -36,15 +36,13 @@ export default function MapPage() {
           </h1>
 
           <p>
-            From Texas to the East Coast.
-            See where the current Dirty P
-            league footprint stretches.
+            From our roots in Pearland to cities across the country. Explore where Dirty P owners live now and where the league has lived over the years.
           </p>
         </div>
 
         <div className="owners-count">
-          <strong>9</strong>
-          <span>LOCATIONS</span>
+          <strong>23</strong>
+          <span>MAPPED CITIES ALL-TIME</span>
         </div>
       </section>
 
@@ -56,7 +54,7 @@ export default function MapPage() {
         </Link>
 
         <span>
-          3 States · 9 Locations
+          9 Current Cities · 23 All-Time
         </span>
       </nav>
 
@@ -66,16 +64,16 @@ export default function MapPage() {
         <div className="section-heading">
           <div>
             <p className="eyebrow">
-              CURRENT LEAGUE
+              PAST & PRESENT
             </p>
 
             <h2>
-              Where the League Lives
+              League Footprint
             </h2>
           </div>
 
           <span>
-            Current Locations
+            Explore the map
           </span>
         </div>
 
