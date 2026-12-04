@@ -3,6 +3,7 @@ import { getLeagueData } from "../../lib/leagueData";
 import { historicalGoatTimeline } from "../../lib/goatTimeline";
 import { getCompletedSeasonChampion } from "../../lib/completedSeasonChampion";
 import GoatRankingTimeline from "../components/GoatRankingTimeline";
+import HomeCategory from "../components/HomeCategory";
 
 export const dynamic = "force-dynamic";
 
@@ -404,7 +405,13 @@ function GoatOwnerCard({
         : `${owner.firstSeason}–${owner.lastSeason}`;
 
   return (
-    <article className="owner-card">
+    <HomeCategory category={"owner-"+owner.id} preferenceScope="goat" className="dp-directory-owner dp-goat-row">
+      <summary className="dp-directory-row dp-goat-directory-row dp-home-category-toggle">
+        <span className={"dp-directory-rank"+(rank===1?" dp-directory-rank-first":"")}>{rank===1?"👑":"#"+rank}</span>
+        <div className="dp-directory-name"><strong>{owner.name}</strong><small>{owner.seasons} seasons · {owner.championships} {owner.championships===1?"title":"titles"}</small></div>
+        <div className="dp-directory-stat dp-directory-title"><small>GOAT POINTS</small><b>{owner.goatScore}</b></div>
+      </summary>
+      <article className="owner-card dp-directory-detail">
       {/* HEADER */}
 
       <div className="owner-card-top">
@@ -515,6 +522,7 @@ function GoatOwnerCard({
         </Link>
       </div>
     </article>
+    </HomeCategory>
   );
 }
 
@@ -1176,8 +1184,8 @@ export default async function GoatPage() {
       )}
 
       {seasonReview && (
-        <section className="owners-section" id="season-ranking-review">
-          <div className="section-heading"><div><p className="eyebrow">2026 SEASON IN REVIEW</p><h2>How the GOAT Rankings Changed</h2></div><span>End of 2025 → End of 2026</span></div>
+        <HomeCategory category="season-review-2026" preferenceScope="goat" className="owners-section" id="season-ranking-review">
+          <summary className="section-heading dp-home-category-toggle"><div><p className="eyebrow">2026 SEASON IN REVIEW</p><h2>How the GOAT Rankings Changed</h2></div><span>2025 → 2026</span></summary>
           <article className="owner-card" style={{padding:16}}>
             <p><strong>{seasonReview.leader.name}</strong> {seasonReview.oldLeader.ownerId===seasonReview.leader.ownerId ? "remained No. 1" : "took over No. 1 from "+seasonReview.oldLeader.name}. {seasonReview.changed} returning owners changed rank. {seasonReview.scorer.name} gained the most GOAT points (+{seasonReview.scorer.gained}).</p>
             {seasonReview.riser?.movement>0 && <p><strong>Biggest climb:</strong> {seasonReview.riser.name}, #{seasonReview.riser.previousRank} → #{seasonReview.riser.rank} (up {seasonReview.riser.movement}).</p>}
@@ -1194,26 +1202,8 @@ export default async function GoatPage() {
             </table></div>
             <p style={{fontSize:11,color:"var(--dp-muted)",marginTop:12}}>Both snapshots use the existing GOAT scoring formula and official completed season results. Rank movement includes all ranked owners.</p>
           </article>
-        </section>
+        </HomeCategory>
       )}
-
-      {/* GOAT SCORING SYSTEM FIRST */}
-
-      <section className="owners-section">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">
-              THE FORMULA
-            </p>
-
-            <h2>GOAT Scoring System</h2>
-          </div>
-
-          <span>Résumé Based</span>
-        </div>
-
-        <ScoringCard />
-      </section>
 
       {/* COMPLETE GOAT RANKINGS SECOND */}
 
@@ -1235,7 +1225,7 @@ export default async function GoatPage() {
           </Link>
         </div>
 
-        <div className="owners-grid">
+        <div className="dp-directory-list">
           {rankings.map((owner, index) => (
             <GoatOwnerCard
               key={owner.id}
@@ -1247,11 +1237,16 @@ export default async function GoatPage() {
         </div>
       </section>
 
+      <HomeCategory category="scoring" preferenceScope="goat" className="owners-section">
+        <summary className="section-heading dp-home-category-toggle"><div><p className="eyebrow">THE FORMULA</p><h2>GOAT Scoring System</h2></div></summary>
+        <ScoringCard />
+      </HomeCategory>
+
       {/* COMPACT EXPANDABLE HISTORY AFTER THE OWNER RANKINGS */}
 
       {rankingTimeline.years.length > 1 && (
         <section className="owners-section" id="goat-history">
-          <details className="dp-feature-disclosure">
+          <HomeCategory category="historical-movement" preferenceScope="goat" className="dp-feature-disclosure">
             <summary>
               <span className="dp-feature-disclosure-icon" aria-hidden="true">↗</span>
               <span className="dp-feature-disclosure-copy">
@@ -1271,7 +1266,7 @@ export default async function GoatPage() {
                 <Link href="/goat/history">Open full ranking history →</Link>
               </div>
             </div>
-          </details>
+          </HomeCategory>
         </section>
       )}
 
