@@ -41,7 +41,7 @@ export default function MapPage() {
         </div>
 
         <div className="owners-count">
-          <strong>24</strong>
+          <strong>25</strong>
           <span>MAPPED CITIES ALL-TIME</span>
         </div>
       </section>
@@ -54,7 +54,7 @@ export default function MapPage() {
         </Link>
 
         <span>
-          9 Current Cities · 24 All-Time
+          9 Current Cities · 25 All-Time
         </span>
       </nav>
 
