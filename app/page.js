@@ -420,7 +420,7 @@ function buildLiveStandings(standings, schedule, week, liveScores, nflGames, cou
   }
   const rate=t=>(t.projectedWins+t.projectedTies/2)/Math.max(1,t.projectedWins+t.projectedLosses+t.projectedTies);
   const seeding=String(rule||"").toUpperCase();
-  function rank(pool,actual=false){
+  function rank(pool,actual=false,boundary=1){
     const rateFor=actual?t=>(t.liveWins+t.liveTies/2)/Math.max(1,t.liveWins+t.liveLosses+t.liveTies):rate;
     const headFor=actual?liveHead:head;
     const divFor=actual?liveDiv:div;
@@ -435,7 +435,7 @@ function buildLiveStandings(standings, schedule, week, liveScores, nflGames, cou
       const dr=t=>{const d=divFor.get(t.ownerId);return d.g?d.w/d.g:0;};
       const compare=(a,b)=>(h2h?hw.get(b.ownerId)-hw.get(a.ownerId):0)||(/INTRA|DIVISION/.test(seeding)?dr(b)-dr(a):0)||(/POINTS_AGAINST|AGAINST/.test(seeding)?(actual?b.pa-a.pa:b.projectedPA-a.projectedPA):(actual?b.pf-a.pf:b.projectedPF-a.projectedPF));
       tied.sort((a,b)=>compare(a,b)||a.ownerId-b.ownerId);
-      if(actual&&i===0&&tied.length>1&&Math.abs(compare(tied[0],tied[1]))<0.005)return [];
+      if(actual&&boundary>i&&boundary<j&&Math.abs(compare(tied[boundary-i-1],tied[boundary-i]))<0.005)return [];
       out.push(...tied);i=j;
     }
     return out;
@@ -451,7 +451,18 @@ function buildLiveStandings(standings, schedule, week, liveScores, nflGames, cou
   const comparisons=rivals.map(t=>({a:cutoff.ownerName,b:t.ownerName,gap:Math.round((cutoff.pf-t.pf)*100)/100,projectedGap:Math.round((cutoff.projectedPF-t.projectedPF)*100)/100}));
   const liveDivisionLeaders=new Map();
   if(groups.size===2&&[...groups.values()].flat().length===rows.length)for(const [id,group] of groups){const leader=rank(group,true)[0];if(leader)liveDivisionLeaders.set(id,leader.ownerId);}
-  return {byId,projectionAvailable,comparisons,liveDivisionLeaders};
+  // Actual points and as-scored wins determine the live playoff field,
+  // independently of projected end-of-game scores.
+  const liveLeaderIds=new Set(liveDivisionLeaders.values());
+  const liveSlots=Math.max(0,count-liveLeaderIds.size);
+  const livePool=rows.filter(t=>!liveLeaderIds.has(t.ownerId));
+  const liveWildCards=rank(livePool,true,liveSlots).slice(0,liveSlots);
+  const liveFieldAvailable=liveLeaderIds.size===2&&liveWildCards.length===liveSlots;
+  if(liveFieldAvailable){
+    const wildIds=new Set(liveWildCards.map(t=>t.ownerId));
+    for(const t of rows)t.liveStatus=liveLeaderIds.has(t.ownerId)?"Division Leader":wildIds.has(t.ownerId)?"Wild Card":"Outside";
+  }
+  return {byId,projectionAvailable,comparisons,liveDivisionLeaders,liveFieldAvailable};
 }
 
 function buildStandings(teams, results, owners) {
@@ -2765,17 +2776,17 @@ export default async function Home() {
         <div className="dp-playoff-legend">
           <span>
             <i className="dp-legend-dot dp-legend-division" />
-            Division Leader
+            {liveStandings?.liveFieldAvailable ? "Live Division Leader" : "Division Leader"}
           </span>
 
           <span>
             <i className="dp-legend-dot dp-legend-wildcard" />
-            Wild Card
+            {liveStandings?.liveFieldAvailable ? "Live Wild Card" : "Wild Card"}
           </span>
 
           <span>
             <i className="dp-legend-dot dp-legend-outside" />
-            Outside Playoffs
+            {liveStandings?.liveFieldAvailable ? "Outside Live Playoffs" : "Outside Playoffs"}
           </span>
         </div>
 
@@ -2815,6 +2826,7 @@ export default async function Home() {
                         team => {
                           const liveTeam = liveStandings?.byId.get(team.ownerId);
                           const status =
+                            liveTeam?.liveStatus ??
                             statusMap.get(
                               team.ownerId
                             ) ||
@@ -2978,7 +2990,7 @@ export default async function Home() {
         )}
         <div className="dp-standings-bottom">
           <p className="dp-standings-note">
-            {!showPlayoffRace ? "Final regular-season standings." : liveStandings ? "PF and PA include actual live scores only. W-L and seed are official; projected seeds and playoff spots assume this week’s projected scores hold. Updates with the live scoreboard." : hasTwoDivisions
+            {!showPlayoffRace ? "Final regular-season standings." : liveStandings ? !liveStandings.liveFieldAvailable ? "Live scoring is available, but the playoff field is unresolved. Highlights show official playoff positions until the live tiebreaker is resolved." : "PF and PA include actual live scores. W-L and seed are official; projected labels use projected scores. Highlights and playoff spots reflect who would qualify if actual live scores held. Updates with the live scoreboard." : hasTwoDivisions
               ? "Each division leader and the highest-ranked remaining wild cards currently occupy playoff spots. These are not clinched berths."
               : "Current playoff positions are based on ESPN seeding. These are not clinched berths."}
           </p>
