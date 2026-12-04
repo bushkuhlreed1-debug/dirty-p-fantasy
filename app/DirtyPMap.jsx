@@ -125,9 +125,19 @@ const formerResidents = {
     "Jacob"
   ]
 };
-const currentResidents = {"New Braunfels, TX":["Reed"]};
-// Include the archive roster and the separately supplied nickname Tres, pending alias confirmation.
-const ownerOptions = ["Austin","Brent","Cody","David","Devin","Edward","Grant","Jacob","Matt","Reed","Ryan","Spencer","Thomas","Tres","Tyler","Val"].sort();
+const currentResidents = {
+  "Houston, TX":["Brent"],
+  "Iowa Colony, TX":["Tyler"],
+  "Rockdale, TX":["Tres"],
+  "Fort Worth, TX":["Val"],
+  "Keller, TX":["Cody"],
+  "Frisco, TX":["Jacob"],
+  "Charlotte, NC":["Ryan"],
+  "Milton, DE":["Matt"],
+  "New Braunfels, TX":["Reed"],
+};
+// Tres is Edward Wachtel; Matt is Matthew Aitkens. Keep one entry per owner.
+const ownerOptions = ["Austin","Brent","Cody","David","Devin","Grant","Jacob","Matt","Reed","Ryan","Spencer","Thomas","Tres","Tyler","Val"].sort();
 const allLocations = [...currentLocations.map(l=>({...l,current:true})),...pastLocations.map(l=>({...l,current:false}))].map(l=>{
   const key=l.city+", "+l.state;
   return {...l,currentResidents:currentResidents[key]||[],formerResidents:key==="Pearland, TX"?ownerOptions.filter(n=>n!=="Val"&&n!=="Matt"):formerResidents[key]||[]};
@@ -394,7 +404,7 @@ export default function DirtyPMap() {
         <strong>{owner} · {locations.length} known {locations.length===1?"city":"cities"}</strong>
         {locations.length?locations.map(l=><div key={l.city+", "+l.state}><span>{l.city}, {l.state}</span><small>{l.currentResidents.includes(owner)?"Current":"Former"}</small></div>):<p>No confirmed locations in this view yet.</p>}
       </div>}
-      <p className="dp-map-archive-note">Tap any pin to see current and former residents. Current owner assignments and residence years are incomplete. Virginia’s city is not confirmed.</p>
+      <p className="dp-map-archive-note">Tap any pin to see current and former residents. Current residents are confirmed; historical residence years are not yet recorded. Virginia’s city is not confirmed.</p>
       <style>{`
         .dp-map-owner-filter{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:750;color:var(--dp-ink);margin:12px 0;}
         .dp-map-owner-filter select{width:100%;padding:10px;border:1px solid var(--dp-line);border-radius:8px;background:var(--dp-raised);color:var(--dp-ink);font:inherit;font-size:16px;}
