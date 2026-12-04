@@ -1082,9 +1082,9 @@ export default async function GoatPage() {
 
   // Only compare finalized year-end snapshots; never label a partial season final.
   const completedChampion = getCompletedSeasonChampion(leagueData);
-  const previousSnapshot = rankingTimeline.snapshots.find(s=>s.year===2025);
-  const finalSnapshot = rankingTimeline.snapshots.find(s=>s.year===2026);
-  const seasonReview = completedChampion?.season === 2026 && previousSnapshot && finalSnapshot ? (() => {
+  const previousSnapshot = rankingTimeline.snapshots.find(s=>s.year===currentSeason-1);
+  const finalSnapshot = rankingTimeline.snapshots.find(s=>s.year===currentSeason);
+  const seasonReview = completedChampion?.season === currentSeason && previousSnapshot && finalSnapshot ? (() => {
     const previous = new Map(previousSnapshot.rankings.map(o=>[o.ownerId,o]));
     const rows = finalSnapshot.rankings.map(o=>{
       const before=previous.get(o.ownerId);
@@ -1252,14 +1252,14 @@ export default async function GoatPage() {
       </HomeCategory>
 
       {seasonReview && (
-        <HomeCategory category="season-review-2026" preferenceScope="goat" className="owners-section" id="season-ranking-review">
-          <summary className="section-heading dp-home-category-toggle"><div><p className="eyebrow">2026 SEASON IN REVIEW</p><h2>How the GOAT Rankings Changed</h2></div><span>2025 → 2026</span></summary>
+        <HomeCategory category={"season-review-"+currentSeason} preferenceScope="goat" className="owners-section" id="season-ranking-review">
+          <summary className="section-heading dp-home-category-toggle"><div><p className="eyebrow">{currentSeason} SEASON IN REVIEW</p><h2>How the GOAT Rankings Changed</h2></div><span>{currentSeason-1} → {currentSeason}</span></summary>
           <article className="owner-card" style={{padding:16}}>
             <p><strong>{seasonReview.leader.name}</strong> {seasonReview.oldLeader.ownerId===seasonReview.leader.ownerId ? "remained No. 1" : "took over No. 1 from "+seasonReview.oldLeader.name}. {seasonReview.changed} returning owners changed rank. {seasonReview.scorer.name} gained the most GOAT points (+{seasonReview.scorer.gained}).</p>
             {seasonReview.riser?.movement>0 && <p><strong>Biggest climb:</strong> {seasonReview.riser.name}, #{seasonReview.riser.previousRank} → #{seasonReview.riser.rank} (up {seasonReview.riser.movement}).</p>}
             {seasonReview.faller?.movement<0 && <p><strong>Biggest drop:</strong> {seasonReview.faller.name}, #{seasonReview.faller.previousRank} → #{seasonReview.faller.rank} (down {Math.abs(seasonReview.faller.movement)}).</p>}
             <div style={{overflowX:"auto",marginTop:12}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:13,whiteSpace:"nowrap"}}>
-              <thead><tr>{["Owner","2025 rank","2026 rank","Change","GOAT pts gained"].map(label=><th key={label} style={{textAlign:label==="Owner"?"left":"right",padding:"10px 6px",borderBottom:"1px solid var(--dp-line)"}}>{label}</th>)}</tr></thead>
+              <thead><tr>{["Owner",(currentSeason-1)+" rank",currentSeason+" rank","Change","GOAT pts gained"].map(label=><th key={label} style={{textAlign:label==="Owner"?"left":"right",padding:"10px 6px",borderBottom:"1px solid var(--dp-line)"}}>{label}</th>)}</tr></thead>
               <tbody>{seasonReview.rows.map(o=><tr key={o.ownerId}>
                 <td style={{padding:"9px 6px",borderBottom:"1px solid var(--dp-line)"}}><Link href={`/owners/${o.ownerId}`}>{o.name}</Link></td>
                 <td style={{textAlign:"right",padding:6}}>{o.previousRank==null?"—":"#"+o.previousRank}</td>
