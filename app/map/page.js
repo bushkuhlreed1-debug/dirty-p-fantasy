@@ -21,7 +21,7 @@ export default function MapPage() {
         <div className="dp-map-page-stats">
           <div><strong>25</strong><span>ALL-TIME CITIES</span></div>
           <div><strong>7</strong><span>STATES</span></div>
-          <div><strong>9</strong><span>CURRENT CITIES</span></div>
+          <div><strong>10</strong><span>CURRENT CITIES</span></div>
         </div>
       </section>
       <nav className="page-nav"><Link href="/">← Home</Link><Link href="/owners">Owners →</Link></nav>
