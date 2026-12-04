@@ -108,7 +108,7 @@ function postseasonRecords(games, owners) {
 
 function OwnerCard({ owner }) {
   return (
-    <HomeCategory category={"owner-"+owner.id} preferenceScope="owners" defaultOpen className="dp-directory-owner">
+    <HomeCategory category={"owner-"+owner.id} preferenceScope="owners" startCollapsed className="dp-directory-owner">
       <summary className="dp-directory-row dp-home-category-toggle">
         <div className="dp-directory-name"><strong style={foundingOwnerName(owner.name)?{color:"#9a6c28"}:undefined} title={foundingOwnerName(owner.name)?"Founding member · 2014":undefined}>{owner.name}</strong><small>{owner.team || (owner.firstYear && owner.lastYear ? owner.firstYear+"–"+owner.lastYear : "Former owner")}</small></div>
         <div className="dp-directory-stat"><small>SEASONS</small><b>{owner.seasons}</b></div>
