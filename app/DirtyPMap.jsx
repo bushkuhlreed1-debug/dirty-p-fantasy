@@ -80,6 +80,7 @@ const pastLocations = [
 ];
 // Confirmed former residents; dates and current residents are not inferred.
 const formerResidents = {
+  "Houston, TX": ["Austin"],
   "Montgomery, TX": ["Jacob"],
   "San Marcos, TX": ["Devin", "Tres"],
   "Rosharon, TX": ["Reed", "Tyler"],
@@ -381,7 +382,7 @@ export default function DirtyPMap() {
           {!locations.length&&<p className="dp-map-empty-list">No confirmed locations in this view.</p>}
         </div>
       </details>
-      <p className="dp-map-archive-note">City-level locations only. Historical residence years have not been recorded; Virginia’s city is not confirmed.</p>
+      <p className="dp-map-archive-note">City-level locations only. Historical residence years have not been recorded. {(!owner||owner==="Austin")&&mode!=="current"&&"Austin also lived in Virginia; city not yet confirmed."}</p>
       <style>{`
         .dp-map-redesign{border-radius:16px;}
         .dp-map-toolbar{padding:16px 18px 12px;}
