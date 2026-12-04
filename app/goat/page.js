@@ -2,7 +2,6 @@ import Link from "next/link";
 import { getLeagueData } from "../../lib/leagueData";
 import { historicalGoatTimeline, GOAT_POINTS, regularSeasonBonuses, regularSeasonAwardCutoff, thirdPlaceWinsByOwner } from "../../lib/goatTimeline";
 import { getCompletedSeasonChampion } from "../../lib/completedSeasonChampion";
-import GoatRankingTimeline from "../components/GoatRankingTimeline";
 import HomeCategory from "../components/HomeCategory";
 
 export const dynamic = "force-dynamic";
@@ -395,7 +394,7 @@ function GoatPointsBreakdown({ owner }) {
   ].sort((a,b)=>b.points-a.points);
   const maxPoints = Math.max(1,...rows.map(row=>row.points));
   return (
-    <HomeCategory category={"points-"+owner.id} preferenceScope="goat-breakdown-bars" className="dp-goat-breakdown" defaultOpen={false} aria-label={"GOAT points breakdown for "+owner.name}>
+    <HomeCategory category={"points-"+owner.id} preferenceScope="goat-breakdown-bars" className="dp-goat-breakdown" defaultOpen={false} resetOnParentClose aria-label={"GOAT points breakdown for "+owner.name}>
       <summary className="dp-goat-breakdown-heading"><strong>GOAT Points Breakdown</strong><span>{owner.goatScore} pts</span></summary>
       <div className="dp-goat-breakdown-body">
         {rows.map(row=>(
@@ -1305,34 +1304,6 @@ export default async function GoatPage() {
           ))}
         </div>
       </section>
-
-      {/* COMPACT EXPANDABLE HISTORY AFTER THE OWNER RANKINGS */}
-
-      {rankingTimeline.years.length > 1 && (
-        <section className="owners-section" id="goat-history">
-          <HomeCategory category="historical-movement" preferenceScope="goat" className="dp-feature-disclosure">
-            <summary>
-              <span className="dp-feature-disclosure-icon" aria-hidden="true">↗</span>
-              <span className="dp-feature-disclosure-copy">
-                <span className="eyebrow">ALL-TIME · 2014–{currentSeason}</span>
-                <strong>Historical Ranking Movement</strong>
-                <small>See how every owner's GOAT ranking changed over the years</small>
-              </span>
-              <span className="dp-feature-disclosure-chevron" aria-hidden="true">⌄</span>
-            </summary>
-            <div className="dp-feature-disclosure-content">
-              <GoatRankingTimeline
-                seasons={rankingTimeline.years}
-                snapshots={rankingTimeline.snapshots}
-                owners={owners}
-              />
-              <div className="dp-feature-disclosure-footer">
-                <Link href="/goat/history">Open full ranking history →</Link>
-              </div>
-            </div>
-          </HomeCategory>
-        </section>
-      )}
 
       {/* FOOTER */}
 
