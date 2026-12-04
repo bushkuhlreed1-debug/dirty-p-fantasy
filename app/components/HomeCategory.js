@@ -2,14 +2,21 @@
 
 import { useLayoutEffect, useRef } from "react";
 
-export default function HomeCategory({ category, className = "", children, defaultOpen = false, id, preferenceScope = "home", ...props }) {
+export default function HomeCategory({ category, className = "", children, defaultOpen = false, id, preferenceScope = "home", resetOnParentClose = false, ...props }) {
   const detailsRef = useRef(null);
   const storageKey = `dirty-p:${preferenceScope}-category:${category}`;
 
   useLayoutEffect(() => {
     const details = detailsRef.current;
     if (!details) return;
-    try {
+    const parent = resetOnParentClose ? details.parentElement?.closest("details") : null;
+    function resetWhenParentCloses() {
+      if (parent && !parent.open) details.open = false;
+    }
+    if (resetOnParentClose) {
+      details.open = false;
+      parent?.addEventListener("toggle", resetWhenParentCloses);
+    } else try {
       const saved = window.localStorage.getItem(storageKey);
       details.open = saved === null ? defaultOpen : saved === "open";
     } catch {
@@ -27,11 +34,14 @@ export default function HomeCategory({ category, className = "", children, defau
     }
     openForHash();
     window.addEventListener("hashchange", openForHash);
-    return () => window.removeEventListener("hashchange", openForHash);
-  }, [storageKey, defaultOpen]);
+    return () => {
+      window.removeEventListener("hashchange", openForHash);
+      parent?.removeEventListener("toggle", resetWhenParentCloses);
+    };
+  }, [storageKey, defaultOpen, resetOnParentClose]);
 
   function remember(event) {
-    if (event.target !== event.currentTarget) return;
+    if (event.target !== event.currentTarget || resetOnParentClose) return;
     try {
       window.localStorage.setItem(storageKey, event.currentTarget.open ? "open" : "closed");
     } catch {}
