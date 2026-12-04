@@ -1,8 +1,6 @@
 import Link from "next/link";
 import { getLeagueData } from "../../lib/leagueData";
 import HomeCategory from "../components/HomeCategory";
-import OwnerComparison from "./OwnerComparison";
-import { historicalGoatTimeline, regularSeasonAwardCutoff, regularSeasonBonuses, thirdPlaceWinsByOwner, isCompletedGame, getGameKey } from "../../lib/goatTimeline";
 
 export const dynamic = "force-dynamic";
 
@@ -317,32 +315,6 @@ export default async function OwnersPage() {
       a.name.localeCompare(b.name)
   );
 
-  const completedKeys = new Set(completedCurrentMatchups.filter(g=>g.completed===true||g.is_final===true||String(g.status||"").toUpperCase()==="FINAL").map(getGameKey));
-  const completedGames = matchups.filter(g=>isCompletedGame(g,currentSeason,completedKeys));
-  const regularSeasonThroughYear = regularSeasonAwardCutoff(data);
-  const timeline = historicalGoatTimeline({owners,seasonResults,completedGames,regularSeasonThroughYear});
-  const goat = new Map((timeline.snapshots.at(-1)?.rankings || []).map(o=>[o.ownerId,o]));
-  const bonuses = regularSeasonBonuses(seasonResults,regularSeasonThroughYear);
-  const thirdPlace = thirdPlaceWinsByOwner(completedGames);
-  const compareOwners = rows.map(o=>({...o,goatRank:goat.get(n(o.id))?.rank??null,goatScore:goat.get(n(o.id))?.score??null,thirdPlaceWins:thirdPlace.get(n(o.id))||0,pointsLeaderYears:bonuses.get(n(o.id))?.pointsLeaderYears||[],bestRecordYears:bonuses.get(n(o.id))?.bestRecordYears||[]}));
-  const comparePairs = {};
-  const seen = new Set();
-  for(const g of completedGames){
-    const home=n(g.home_owner_id),away=n(g.away_owner_id);
-    if(!home||!away||home===away)continue;
-    const low=Math.min(home,away),high=Math.max(home,away);
-    const key=low+":"+high;
-    const gameKey=n(g.season_year)+":"+n(g.matchup_period)+":"+key;
-    if(seen.has(gameKey))continue;
-    const result=gameResult(g,low);
-    if(!result)continue;
-    seen.add(gameKey);
-    const record=comparePairs[key] ||= {all:{w:0,l:0,t:0},regular:{w:0,l:0,t:0},playoff:{w:0,l:0,t:0},consolation:{w:0,l:0,t:0}};
-    const field=result.toLowerCase();
-    record.all[field]++;
-    record[gameType(g)][field]++;
-  }
-
   const active = rows.filter((r) => r.active);
   const former = rows.filter((r) => !r.active);
 
@@ -400,11 +372,6 @@ export default async function OwnersPage() {
           </article>
         </section>
       )}
-
-      <HomeCategory category="compare-owners" preferenceScope="owners" className="owners-section" id="compare-owners">
-        <summary className="section-heading dp-home-category-toggle"><div><p className="eyebrow">HEAD TO HEAD</p><h2>Compare Owners</h2></div></summary>
-        <OwnerComparison owners={compareOwners} pairs={comparePairs} />
-      </HomeCategory>
 
       <section className="owners-section">
         <div className="section-heading">
