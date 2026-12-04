@@ -155,6 +155,7 @@ export default function DirtyPMap() {
   const [owner,setOwner] = useState("");
   const locations = locationsFor(mode,owner);
   const markerLayer = useRef(null);
+  const markers = useRef(new Map());
   const mapRef = useRef(null);
   const mapInstance = useRef(null);
 
@@ -281,19 +282,24 @@ export default function DirtyPMap() {
     const L = window.L, map = mapInstance.current, layer = markerLayer.current;
     const shown = locationsFor(mode,owner);
     layer.clearLayers();
+    markers.current.clear();
     for (const location of shown) {
       const icon = L.divIcon({
         className:"dirty-p-marker-wrapper",
         html:(owner?location.currentResidents.includes(owner):location.current) && mode!=="past"
-          ? '<div class="dirty-p-marker"><div class="dirty-p-marker-pulse"></div><div class="dirty-p-marker-dot"></div></div>'
-          : '<div style="height:15px;width:15px;background:#bc9450;border:2px solid #fff;border-radius:50%;box-shadow:0 1px 5px #0005;margin:3px;"></div>',
+          ? '<div class="dp-map-pin dp-map-pin-current"></div>'
+          : '<div class="dp-map-pin dp-map-pin-past"></div>',
         iconSize:[22,22],iconAnchor:[11,11],popupAnchor:[0,-12],
       });
       const marker = L.marker([location.lat,location.lng],{icon,title:location.city+", "+location.state}).addTo(layer);
+      markers.current.set(location.city+", "+location.state,marker);
       const popup = document.createElement("div");
+      popup.className="dp-map-popup";
       const name = document.createElement("strong");
+      name.className="dp-map-popup-title";
       name.textContent = location.city+", "+location.state;
       const status = document.createElement("div");
+      status.className="dp-map-popup-status";
       status.textContent = location.current?(mode==="past"?"Historical residence · also a current league location":"Current league location"):"Historical league location";
       popup.append(name,status);
       for(const [label,names,empty] of [
@@ -301,7 +307,7 @@ export default function DirtyPMap() {
         ["Former residents during league tenure",location.formerResidents,"None recorded"],
       ]){
         const section=document.createElement("div");
-        section.style.marginTop="8px";
+        section.className="dp-map-popup-group "+(label.startsWith("Current")?"dp-map-popup-current":"dp-map-popup-past");
         const heading=document.createElement("strong");
         heading.textContent=label;
         const values=document.createElement("div");
@@ -309,118 +315,120 @@ export default function DirtyPMap() {
         section.append(heading,values);
         popup.append(section);
       }
-      marker.bindPopup(popup);
+      marker.bindPopup(popup,{maxWidth:270,minWidth:170});
     }
     if (shown.length) map.fitBounds(L.latLngBounds(shown.map(l=>[l.lat,l.lng])),{padding:[42,42],maxZoom:shown.length===1?9:5});
   }, [mode,owner,ready]);
 
-  const stateCount = new Set(
-    locations.map((location) => location.state)
-  ).size;
+  const stateCount = new Set(locations.map(l=>l.state)).size;
+  const currentCount = locations.filter(l=>mode!=="past"&&(owner?l.currentResidents.includes(owner):l.current)).length;
+  const orderedLocations=[...locations].sort((a,b)=>{
+    const current=l=>mode!=="past"&&(owner?l.currentResidents.includes(owner):l.current);
+    return Number(current(b))-Number(current(a))||a.state.localeCompare(b.state)||a.city.localeCompare(b.city);
+  });
+  function openCity(location){
+    const marker=markers.current.get(location.city+", "+location.state);
+    const map=mapInstance.current;
+    if(!map||!marker)return;
+    map.setView(marker.getLatLng(),Math.max(map.getZoom(),8),{animate:false});
+    marker.openPopup();
+    mapRef.current?.scrollIntoView({behavior:"smooth",block:"nearest"});
+  }
 
   return (
-    <section className="dirty-p-map">
-
-      <div className="dirty-p-map-header">
-
-        <div>
-
-          <p className="eyebrow">
-            LEAGUE FOOTPRINT
-          </p>
-
-          <h2>
-            {mode==="current"?"Where the League Lives":mode==="all"?"The Dirty P Road Map":"Where We’ve Lived"}
-          </h2>
-
-          <p className="dirty-p-map-subtitle">
-            {mode==="current"?"Dirty P currently spans Texas, North Carolina and Delaware.":"Explore the league’s city-level footprint over the years."}
-          </p>
-
-        </div>
-
-        <div className="dirty-p-map-count">
-
-          <div>
-            <strong>
-              {stateCount}
-            </strong>
-
-            <span>
-              STATES
-            </span>
+    <section className="dirty-p-map dp-map-redesign">
+      <div className="dp-map-toolbar">
+        <div className="dp-map-filter-row">
+          <div className="dp-map-view-switch" role="group" aria-label="Map view">
+            {modes.map(item=><button type="button" key={item.value} aria-pressed={mode===item.value} onClick={()=>setMode(item.value)}>{item.value==="past"?"Past":item.label}</button>)}
           </div>
-
-          <div>
-            <strong>
-              {locations.length}
-            </strong>
-
-            <span>
-              LOCATIONS
-            </span>
-          </div>
-
+          <label className="dp-map-owner-filter">
+            <span>OWNER</span>
+            <select value={owner} onChange={e=>{setOwner(e.target.value);if(e.target.value)setMode("all");}}>
+              <option value="">All owners</option>
+              {ownerOptions.map(name=><option key={name} value={name}>{name==="Matt"?"Matthew":name}</option>)}
+            </select>
+          </label>
+          {(owner||mode!=="current")&&<button type="button" className="dp-map-reset" onClick={()=>{setOwner("");setMode("current");}}>Reset</button>}
         </div>
-
-      </div>
-
-      <label className="dp-map-owner-filter">
-        <span>Filter by owner</span>
-        <select value={owner} onChange={e=>{setOwner(e.target.value);if(e.target.value)setMode("all");}}>
-          <option value="">All owners</option>
-          {ownerOptions.map(name=><option key={name} value={name}>{name}</option>)}
-        </select>
-      </label>
-      <div className="dp-map-view-switch" role="group" aria-label="Map view">
-        {modes.map(item=><button type="button" key={item.value} aria-pressed={mode===item.value} onClick={()=>setMode(item.value)}>{item.label}</button>)}
-      </div>
-      <div className="dp-map-legend">
-        {mode!=="past"&&<span><i className="dp-map-current-dot"/>Current</span>}
-        {mode!=="current"&&<span><i className="dp-map-past-dot"/>Past location</span>}
+        <div className="dp-map-view-info">
+          <div><strong>{owner==="Matt"?"Matthew":owner||"League footprint"}</strong><small>{mode==="current"?"Current residences":mode==="past"?"Former residences":"Past and present residences"}</small></div>
+          <div className="dp-map-view-counts"><span><b>{locations.length}</b> Cities</span><span><b>{stateCount}</b> States</span></div>
+        </div>
       </div>
       <div className="dirty-p-real-map">
-
-        <div
-          ref={mapRef}
-          className="dirty-p-leaflet-map"
-        />
-
+        <div ref={mapRef} className="dirty-p-leaflet-map" aria-label="Map of Dirty P owner locations" />
+        {!locations.length&&<div className="dp-map-empty">No confirmed locations in this view.</div>}
       </div>
-
-      <div className="dirty-p-map-footer">
-
-        <span>
-          {mode==="current"?"Current league footprint":"Historical cities · city centers only"}
-        </span>
-
-        <strong>
-          · Est. 2014
-        </strong>
-
+      <div className="dp-map-legend">
+        {mode!=="past"&&<span><i className="dp-map-current-dot"/>Current {mode==="all"&&"("+currentCount+")"}</span>}
+        {mode!=="current"&&<span><i className="dp-map-past-dot"/>Former {mode==="all"&&"("+ (locations.length-currentCount)+")"}</span>}
+        <span className="dp-map-hint">Tap a pin for residents</span>
       </div>
-
-      {owner&&<div className="dp-map-owner-history">
-        <strong>{owner} · {locations.length} known {locations.length===1?"city":"cities"}</strong>
-        {locations.length?locations.map(l=><div key={l.city+", "+l.state}><span>{l.city}, {l.state}</span><small>{l.currentResidents.includes(owner)?"Current":"Former"}</small></div>):<p>No confirmed locations in this view yet.</p>}
-      </div>}
-      <p className="dp-map-archive-note">Tap any pin to see current and former residents. Current residents are confirmed; historical residence years are not yet recorded. Virginia’s city is not confirmed.</p>
+      <details className="dp-map-directory" key={owner+"|"+mode} open={!!owner}>
+        <summary><div><strong>{owner?(owner==="Matt"?"Matthew":owner)+"’s locations":"Location directory"}</strong><small>{locations.length} mapped {locations.length===1?"city":"cities"} · select a city to zoom</small></div><span aria-hidden="true">⌄</span></summary>
+        <div className="dp-map-directory-list">
+          {orderedLocations.map(l=>{
+            const isCurrent=mode!=="past"&&(owner?l.currentResidents.includes(owner):l.current);
+            const names=(isCurrent?l.currentResidents:l.formerResidents).map(n=>n==="Matt"?"Matthew":n);
+            return <button type="button" key={l.city+", "+l.state} onClick={()=>openCity(l)} className="dp-map-city-row">
+              <i className={isCurrent?"dp-map-current-dot":"dp-map-past-dot"}/>
+              <span><strong>{l.city}, {l.state}</strong><small>{owner?(isCurrent?"Current residence":"Former residence"):l.city==="Pearland"?"All owners except Val and Matthew":names.join(", ")||"No residents recorded"}</small></span>
+              <span className="dp-map-city-arrow" aria-hidden="true">↗</span>
+            </button>;
+          })}
+          {!locations.length&&<p className="dp-map-empty-list">No confirmed locations in this view.</p>}
+        </div>
+      </details>
+      <p className="dp-map-archive-note">City-level locations only. Historical residence years have not been recorded; Virginia’s city is not confirmed.</p>
       <style>{`
-        .dp-map-owner-filter{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:750;color:var(--dp-ink);margin:12px 0;}
-        .dp-map-owner-filter select{width:100%;padding:10px;border:1px solid var(--dp-line);border-radius:8px;background:var(--dp-raised);color:var(--dp-ink);font:inherit;font-size:16px;}
-        .dp-map-owner-history{margin:12px 0;border:1px solid var(--dp-line);border-radius:10px;padding:12px;font-size:13px;}
-        .dp-map-owner-history>div{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--dp-line);padding:8px 0;}
-        .dp-map-owner-history>strong{display:block;margin-bottom:8px;}
-        .dp-map-owner-history small{color:var(--dp-muted);}
-        .dp-map-view-switch{display:flex;gap:6px;margin:12px 0;flex-wrap:wrap;}
-        .dp-map-view-switch button{flex:1;min-width:0;border:1px solid var(--dp-line);border-radius:8px;background:var(--dp-white);color:var(--dp-ink);padding:10px 6px;font:inherit;font-size:12px;font-weight:750;cursor:pointer;}
-        .dp-map-view-switch button[aria-pressed="true"]{background:#2d573b;color:#fff;border-color:#2d573b;}
-        .dp-map-legend{display:flex;gap:15px;flex-wrap:wrap;font-size:12px;color:var(--dp-muted);margin:0 0 10px;}
+        .dp-map-redesign{border-radius:16px;}
+        .dp-map-toolbar{padding:16px 18px 12px;}
+        .dp-map-filter-row{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;}
+        .dp-map-view-switch{display:flex;flex:1;min-width:210px;gap:3px;background:var(--dp-raised);border:1px solid var(--dp-line);border-radius:10px;padding:4px;}
+        .dp-map-view-switch button{flex:1;min-width:0;border:0;border-radius:7px;background:transparent;color:var(--dp-ink);padding:10px 8px;font:inherit;font-size:12px;font-weight:750;cursor:pointer;white-space:nowrap;}
+        .dp-map-view-switch button[aria-pressed="true"]{background:#2d573b;color:#fff;}
+        .dp-map-owner-filter{display:flex;flex:1;min-width:145px;flex-direction:column;gap:4px;color:var(--dp-muted);font-size:10px;font-weight:800;letter-spacing:.06em;}
+        .dp-map-owner-filter select{width:100%;height:44px;padding:8px 10px;border:1px solid var(--dp-line);border-radius:9px;background:var(--dp-white);color:var(--dp-ink);font:inherit;font-size:16px;letter-spacing:0;}
+        .dp-map-reset{height:44px;border:0;background:transparent;color:var(--dp-muted);font:inherit;font-size:12px;cursor:pointer;padding:0 5px;}
+        .dp-map-view-info{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:16px;}
+        .dp-map-view-info>div:first-child{min-width:0;}
+        .dp-map-view-info strong{display:block;color:var(--dp-ink);font-size:16px;}
+        .dp-map-view-info small{display:block;color:var(--dp-muted);font-size:11px;margin-top:3px;}
+        .dp-map-view-counts{display:flex;gap:12px;flex-shrink:0;font-size:11px;color:var(--dp-muted);}
+        .dp-map-view-counts b{color:var(--dp-ink);font-size:20px;display:block;text-align:center;line-height:1.15;}
+        .dp-map-redesign .dirty-p-real-map{position:relative;padding:0 12px;}
+        .dp-map-redesign .dirty-p-leaflet-map{height:clamp(390px,56vh,620px);border-radius:11px;isolation:isolate;}
+        .dp-map-legend{display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:12px 18px;color:var(--dp-muted);font-size:11px;}
         .dp-map-legend span{display:flex;align-items:center;gap:6px;}
-        .dp-map-legend i{width:10px;height:10px;border-radius:50%;display:inline-block;}
-        .dp-map-current-dot{background:#487653;}
-        .dp-map-past-dot{background:#bc9450;}
-        .dp-map-archive-note{font-size:12px;color:var(--dp-muted);line-height:1.5;margin:10px 0 0;}
+        .dp-map-hint{margin-left:auto;}
+        .dp-map-legend i,.dp-map-city-row i{width:10px;height:10px;border-radius:50%;display:inline-block;flex-shrink:0;}
+        .dp-map-current-dot,.dp-map-pin-current{background:#34774c;}
+        .dp-map-past-dot,.dp-map-pin-past{background:#bc9450;}
+        .dp-map-pin{width:15px;height:15px;margin:3px;border:2px solid #fff;border-radius:50%;box-shadow:0 1px 6px #0006;}
+        .dp-map-popup{font:inherit;color:#26342c;min-width:150px;}
+        .dp-map-popup-title{display:block;font-size:16px;line-height:1.2;}
+        .dp-map-popup-status{font-size:10px;color:#66746b;margin:4px 0 10px;}
+        .dp-map-popup-group{border-top:1px solid #e2e9e3;padding-top:8px;margin-top:8px;font-size:12px;line-height:1.5;}
+        .dp-map-popup-group strong{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.03em;margin-bottom:3px;}
+        .dp-map-popup-current strong{color:#34774c;}
+        .dp-map-popup-past strong{color:#866324;}
+        .dp-map-directory{border-top:1px solid var(--dp-line);margin:0;}
+        .dp-map-directory summary{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:15px 18px;cursor:pointer;list-style:none;}
+        .dp-map-directory summary::-webkit-details-marker{display:none;}
+        .dp-map-directory summary strong{font-size:14px;display:block;color:var(--dp-ink);}
+        .dp-map-directory summary small{font-size:11px;display:block;color:var(--dp-muted);margin-top:3px;}
+        .dp-map-directory[open] summary>span{transform:rotate(180deg);}
+        .dp-map-directory-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0 18px 12px;column-gap:16px;}
+        .dp-map-city-row{display:flex;gap:10px;align-items:center;border:0;border-top:1px solid var(--dp-line);background:transparent;text-align:left;color:var(--dp-ink);font:inherit;padding:12px 2px;cursor:pointer;min-width:0;}
+        .dp-map-city-row>span:nth-child(2){flex:1;min-width:0;}
+        .dp-map-city-row strong{font-size:13px;display:block;}
+        .dp-map-city-row small{font-size:11px;color:var(--dp-muted);display:block;margin-top:4px;overflow-wrap:anywhere;}
+        .dp-map-city-arrow{color:var(--dp-muted);}
+        .dp-map-archive-note{border-top:1px solid var(--dp-line);padding:12px 18px;margin:0;color:var(--dp-muted);font-size:11px;line-height:1.5;}
+        .dp-map-empty{position:absolute;z-index:1;top:16px;left:50%;transform:translateX(-50%);background:var(--dp-white);color:var(--dp-ink);padding:10px;border:1px solid var(--dp-line);border-radius:8px;text-align:center;pointer-events:none;font-size:12px;max-width:80%;}
+        .dp-map-empty-list{color:var(--dp-muted);font-size:12px;}
+        @media(max-width:600px){.dp-map-toolbar{padding:12px;}.dp-map-view-switch{flex-basis:100%;}.dp-map-owner-filter{min-width:0;}.dp-map-redesign .dirty-p-leaflet-map{height:420px;}.dp-map-directory-list{grid-template-columns:1fr;padding:0 12px 12px;}.dp-map-legend,.dp-map-directory summary,.dp-map-archive-note{padding-left:12px;padding-right:12px;}.dp-map-hint{margin-left:0;}}
       `}</style>
     </section>
   );
