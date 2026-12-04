@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getLeagueData } from "../../lib/leagueData";
-import { historicalGoatTimeline } from "../../lib/goatTimeline";
+import { historicalGoatTimeline, GOAT_POINTS, regularSeasonBonuses, regularSeasonAwardCutoff } from "../../lib/goatTimeline";
 import { getCompletedSeasonChampion } from "../../lib/completedSeasonChampion";
 import GoatRankingTimeline from "../components/GoatRankingTimeline";
 import HomeCategory from "../components/HomeCategory";
@@ -11,13 +11,7 @@ export const dynamic = "force-dynamic";
 // GOAT SCORING SYSTEM
 // ======================================================
 
-const GOAT_POINTS = {
-  REGULAR_WIN: 1,
-  PLAYOFF_APPEARANCE: 3,
-  PLAYOFF_WIN: 4,
-  CHAMPIONSHIP_APPEARANCE: 8,
-  CHAMPIONSHIP: 12,
-};
+
 
 // ======================================================
 // HELPERS
@@ -508,6 +502,11 @@ function GoatOwnerCard({
         </div>
       </div>
 
+      <div className="owner-record" style={{gridTemplateColumns:"repeat(2,minmax(0,1fr))"}}>
+        <div><span>REG. SEASON POINTS LEADER</span><strong>{owner.pointsLeaderYears.length}×</strong><small>{owner.pointsLeaderYears.join(", ") || "—"} · +{owner.pointsLeaderBonus} pts</small></div>
+        <div><span>BEST REG. SEASON RECORD</span><strong>{owner.bestRecordYears.length}×</strong><small>{owner.bestRecordYears.join(", ") || "—"} · +{owner.bestRecordBonus} pts</small></div>
+      </div>
+
       {/* FOOTER */}
 
       <div className="owner-card-bottom">
@@ -553,6 +552,8 @@ function ScoringCard() {
       points: GOAT_POINTS.CHAMPIONSHIP,
       label: "Championship Title",
     },
+    {points:GOAT_POINTS.REGULAR_POINTS_LEADER,label:"Regular-Season Points Leader"},
+    {points:GOAT_POINTS.BEST_REGULAR_RECORD,label:"Best Regular-Season Record"},
   ];
 
   return (
@@ -600,14 +601,14 @@ function ScoringCard() {
         Points are cumulative. Only semifinal and
         championship victories earn playoff-win points.
         Third-place and consolation victories earn zero
-        GOAT playoff-win points.
+        GOAT playoff-win points. The two regular-season bonuses are awarded only after the regular season is complete, starting in 2014. Best record uses winning percentage, then points for; exact ties share the full bonus.
       </div>
 
       <style>{`
         .goat-formula-grid {
           display: grid;
           grid-template-columns:
-            repeat(5, minmax(0, 1fr));
+            repeat(4, minmax(0, 1fr));
           gap: 10px;
           padding: 20px;
         }
@@ -848,6 +849,8 @@ export default async function GoatPage() {
   // BUILD OWNER STATISTICS
   // ====================================================
 
+  const regularSeasonThroughYear = regularSeasonAwardCutoff(leagueData);
+  const regularBonuses = regularSeasonBonuses(seasonResults, regularSeasonThroughYear);
   const rankings = owners.map((owner) => {
     const ownerId = Number(owner.id);
 
@@ -970,12 +973,15 @@ export default async function GoatPage() {
       championships *
       GOAT_POINTS.CHAMPIONSHIP;
 
+    const bonus = regularBonuses.get(ownerId) || {pointsLeaderYears:[],bestRecordYears:[]};
+    const pointsLeaderBonus = bonus.pointsLeaderYears.length * GOAT_POINTS.REGULAR_POINTS_LEADER;
+    const bestRecordBonus = bonus.bestRecordYears.length * GOAT_POINTS.BEST_REGULAR_RECORD;
     const goatScore =
       regularWinPoints +
       playoffAppearancePoints +
       playoffWinPoints +
       finalsPoints +
-      championshipPoints;
+      championshipPoints + pointsLeaderBonus + bestRecordBonus;
 
     return {
       id: owner.id,
@@ -1010,11 +1016,14 @@ export default async function GoatPage() {
       championshipPoints,
 
       goatScore,
+      ...bonus,
+      pointsLeaderBonus,
+      bestRecordBonus,
     };
   });
 
   const rankingTimeline = historicalGoatTimeline({
-    owners, seasonResults, completedGames,
+    owners, seasonResults, completedGames, regularSeasonThroughYear,
   });
 
   // Only compare finalized year-end snapshots; never label a partial season final.
