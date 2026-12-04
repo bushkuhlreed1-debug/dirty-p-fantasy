@@ -3030,7 +3030,7 @@ export default async function Home() {
                       <div className="dp-pulse-clean-extra">
                         {divisionContender && <>
                           <span>Division title: <b>{owner.divisionOdds}%</b></span>
-                          {owner.wildCardOdds != null && <span>Wild card: <b>{owner.wildCardHits > 0 && owner.wildCardOdds === 0 ? "<1%" : owner.wildCardOdds + "%"}</b></span>}
+                          {owner.wildCardOdds != null && <span>Wild card: <b>{owner.wildCardConditional && owner.wildCardHits === 0 ? "Possible (0 sampled)" : owner.wildCardHits > 0 && owner.wildCardOdds === 0 ? "<1%" : owner.wildCardOdds === 0 ? "0% sampled" : owner.wildCardOdds + "%"}</b></span>}
                           {owner.wildCardExplanation && <span style={{flexBasis:"100%",lineHeight:1.45,whiteSpace:"normal"}}>{owner.wildCardExplanation}</span>}
                         </>}
                         {owner.ifProjected != null && owner.ifProjected !== owner.after && <span>If projections hold: <b>{owner.ifProjected}%</b></span>}
@@ -3040,7 +3040,7 @@ export default async function Home() {
                 );
               })}
             </div>
-            <p>Live playoff odds update with current scores and projections. Changes are measured against the estimate without live results. Future matchups use 50/50 win odds. Division-title and wild-card odds are separate paths to a playoff berth; 0% means no such outcome in the simulations, not necessarily mathematical elimination. Clinches and eliminations are based on official results.</p>
+            <p>Live playoff odds update with current scores and projections. Changes are measured against the estimate without live results. Future matchups use 50/50 win odds. Division-title and wild-card odds are separate paths to a playoff berth; Zero sampled outcomes do not establish elimination. Conditional paths describe possible final records and required tiebreaks, not estimated odds. Clinches and eliminations are based on official results.</p>
           </div>
         </HomeCategory>
       )}
