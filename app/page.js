@@ -14,7 +14,7 @@ import HomeCategory from "./components/HomeCategory";
 import SeasonPhaseTabs from "./components/SeasonPhaseTabs";
 import MatchupLineupSwitcher from "./components/MatchupLineupSwitcher";
 import { buildRecordWatches, buildPlayoffPulse } from "../lib/liveFeatures";
-import { getGibbsRecordWatch } from "../lib/playerRecordWatch";
+import { getPlayerRecordWatches } from "../lib/playerRecordWatch";
 import { regularSeasonFinished } from "../lib/regularSeasonFinished";
 import { getCompletedSeasonChampion } from "../lib/completedSeasonChampion";
 import { buildWeekHistory } from "../lib/weekHistory";
@@ -24,6 +24,7 @@ export const dynamic = "force-dynamic";
 
 const PLAYOFF_TEAMS = 4;
 
+// Permanent designated rivalry pairings. Week 11 is Rivalry Week; ESPN schedule determines actual matchups.
 const RIVALS = [
   ["Reed Bushkuhl", "Austin Lloyd"],
   ["Ryan Goodlett", "Matthew Aitkens"],
@@ -2126,8 +2127,8 @@ export default async function Home() {
     ? weekMoments[chicagoDay % weekMoments.length] : null;
   const recordWatches = buildRecordWatches(league, displayWeek, liveScores)
     .filter(watch => live || !["week","margin"].includes(watch.kind));
-  const gibbsWatch = await getGibbsRecordWatch(league, week, displayWeek === week ? liveScores : new Map());
-  if (gibbsWatch) recordWatches.splice(recordWatches[0]?.kind === "perfection" ? 1 : 0, 0, gibbsWatch);
+  const playerWatches = showPlayoffRace && displayWeek===week ? await getPlayerRecordWatches(league,week,liveScores) : [];
+  recordWatches.push(...playerWatches);
   // Future weeks deliberately use equal win probabilities. Only this week's
   // live scores and lineup projections affect matchup strength.
   const playoffOutlook = showPlayoffRace ? buildPlayoffPulse(league, week, displayWeek === week ? liveScores : new Map(), true, displayWeek === week ? nflGames : {}) : null;
@@ -3069,7 +3070,7 @@ export default async function Home() {
             ))}
           </div>
           <small className="dp-feature-disclaimer">
-            Team records use the historical regular-season archive. The all-time player scoring watch compares actual current regular-season starting-lineup points with the highest archived player-season total across all positions; older player totals may include different scoring periods. Live scores can change until final.
+            Team and career milestones use official regular-season results. Player watches compare actual starter scoring with archived overall and position records; where older weekly scores are missing, current-season weekly benchmarks are used. Older season totals may include different scoring periods. Live scores can change until final.
           </small>
         </HomeCategory>
       )}
