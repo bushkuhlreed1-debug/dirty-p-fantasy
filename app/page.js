@@ -5,6 +5,8 @@ import { buildDiscoveryFacts, buildFranchiseStock } from "../lib/discoveryResear
 import { careerMilestones } from "../lib/careerMilestones";
 import { getCompletedSeasonChampion } from "../lib/completedSeasonChampion";
 import DidYouKnow from "./components/DidYouKnow";
+import {buildLegacyStakes} from "../lib/legacyFeatures";
+import {LegacyStakes} from "./components/LegacyFeatures";
 import FranchiseStock from "./components/FranchiseStock";
 import NflLogoRibbon from "./components/NflLogoRibbon";
 
@@ -40,6 +42,7 @@ export default async function Home() {
       {close&&<p><strong>Closest latest completed matchup.</strong> {names.get(Number(close.home_owner_id))||"Home"} and {names.get(Number(close.away_owner_id))||"Away"} were separated by {Math.abs(close.home_score-close.away_score).toFixed(2)} points in matchup {latestWeek}.</p>}
       {!top&&<p>Current standings are unavailable.</p>}<Link href="/season">Follow the competition →</Link>
     </article></section>
+    <LegacyStakes notes={buildLegacyStakes(league)} compact/>
     <FranchiseStock stocks={stocks} compact/>
     {milestones.length>0&&<section className="section-block" style={{marginTop:20}}><div className="section-heading"><div><p className="eyebrow">CAREER WIN MILESTONES</p><h2>Legacy Watch</h2></div></div><article className="dp-panel" style={{padding:16}}>{milestones.map(s=><div key={s.ownerId} style={{marginBottom:12}}><div style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:13}}><Link href={"/owners/"+s.ownerId}><strong>{s.name}</strong></Link><span>{s.distance} wins from {s.target}</span></div><div style={{height:7,borderRadius:6,background:"var(--dp-line)",marginTop:6}}><div style={{height:7,borderRadius:6,width:(100*s.wins/s.target)+"%",background:"#34734b"}}/></div></div>)}</article></section>}
     <footer className="site-footer"><strong>Dirty P Fantasy Football</strong><span>The League Archive · Est. 2014</span></footer>

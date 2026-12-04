@@ -1,4 +1,6 @@
 import { careerMilestones } from "../../../lib/careerMilestones";
+import {buildFranchiseEras} from "../../../lib/legacyFeatures";
+import {FranchiseEras} from "../../components/LegacyFeatures";
 import { foundingOwnerName } from "../../../lib/foundingOwners";
 import { buildFranchiseStock } from "../../../lib/discoveryResearch";
 import { OwnerStockHistory } from "../../components/FranchiseStock";
@@ -1061,6 +1063,7 @@ export default async function OwnerProfile({ params }) {
         <p className="dp-legacy-summary">{careerSummary}</p>
       </section>
 
+      <FranchiseEras eras={buildFranchiseEras(leagueData,ownerId)} />
       <OwnerStockHistory stock={buildFranchiseStock(leagueData).find(s=>s.id===ownerId)} />
 
       {/* PAGE NAV */}

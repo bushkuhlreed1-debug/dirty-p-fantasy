@@ -14,6 +14,8 @@ import HomeCategory from "../components/HomeCategory";
 import SeasonPhaseTabs from "../components/SeasonPhaseTabs";
 import MatchupLineupSwitcher from "../components/MatchupLineupSwitcher";
 import { buildRecordWatches, buildPlayoffPulse } from "../../lib/liveFeatures";
+import {buildLegacyStakes} from "../../lib/legacyFeatures";
+import {LegacyStakes} from "../components/LegacyFeatures";
 import { getPlayerRecordWatches } from "../../lib/playerRecordWatch";
 import { regularSeasonFinished } from "../../lib/regularSeasonFinished";
 import { getCompletedSeasonChampion } from "../../lib/completedSeasonChampion";
@@ -2622,6 +2624,7 @@ export default async function SeasonPage() {
           LIVE SCOREBOARD
       ========================================== */}
 
+      <LegacyStakes notes={buildLegacyStakes(league,playoffOutlook)} />
       <SeasonPhaseTabs phase={completedChampion ? "offseason" : isRegularSeason ? "regular" : "playoffs"}
         regular={<>
           {!isRegularSeason && <p className="dp-season-phase-note">Regular season complete.</p>}
