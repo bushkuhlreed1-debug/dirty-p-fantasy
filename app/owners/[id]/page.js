@@ -831,14 +831,16 @@ export default async function OwnerProfile({ params }) {
     (game) => game.result === "L"
   );
 
-  const highestScore = [...games].sort(
-    (a, b) =>
-      b.ownerScore - a.ownerScore
+  // Postseason matchup totals can span two NFL weeks in archived seasons.
+  // Only single-week regular-season games are eligible for weekly score records.
+  const regularSeasonGames = games.filter(game => game.category === "Regular Season");
+
+  const highestScore = [...regularSeasonGames].sort(
+    (a, b) => b.ownerScore - a.ownerScore
   )[0];
 
-  const lowestScore = [...games].sort(
-    (a, b) =>
-      a.ownerScore - b.ownerScore
+  const lowestScore = [...regularSeasonGames].sort(
+    (a, b) => a.ownerScore - b.ownerScore
   )[0];
 
   const biggestWin = [...wins].sort(
@@ -1237,7 +1239,7 @@ export default async function OwnerProfile({ params }) {
         >
           <div className="dp-highlights-grid">
             <GameHighlight
-              title="HIGHEST WEEKLY SCORE"
+              title="HIGHEST REGULAR-SEASON WEEKLY SCORE"
               game={highestScore}
             />
 
@@ -1259,7 +1261,7 @@ export default async function OwnerProfile({ params }) {
             </div>
 
             <GameHighlight
-              title="LOWEST WEEKLY SCORE"
+              title="LOWEST REGULAR-SEASON WEEKLY SCORE"
               game={lowestScore}
             />
 
