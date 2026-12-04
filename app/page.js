@@ -2158,9 +2158,6 @@ export default async function Home() {
   const playoffPulse = live && displayWeek === week ? playoffOutlook : null;
   const liveStandings = showPlayoffRace && live && displayWeek === week ? buildLiveStandings(standings, regularGames, displayWeek, liveScores, nflGames, n(playoffTeamCount) || PLAYOFF_TEAMS, league.playoffSeedingRule, league.regularSeasonMatchupCount) : null;
   const divisionRaces = showPlayoffRace && hasTwoDivisions ? buildDivisionRaces(divisionStandings, standings, regularGames, week, league.regularSeasonMatchupCount, liveStandings) : [];
-  const pointsRace = showPlayoffRace ? playoffPointsRace(standings, liveStandings, playoffOutlook, currentTeams, statusMap, divisionRaces) : null;
-  const pointsRaceRule = String(league.playoffSeedingRule || "").toUpperCase();
-  const pointsDecide = /TOTAL_POINTS|POINTS_FOR|POINTS_SCORED/.test(pointsRaceRule) && !/AGAINST/.test(pointsRaceRule);
 
   // The previous week's recap stays up through Wednesday in
   // the league's Central time zone, then disappears on Thursday.
@@ -2922,63 +2919,6 @@ export default async function Home() {
           )}
         </div>
 
-        {divisionRaces.map(race=>(
-          <HomeCategory key={race.id} category={"division-title-race-"+race.id} className="dp-points-race dp-race-disclosure">
-            <summary className="dp-points-race-heading dp-race-toggle">
-              <div><p className="eyebrow">AUTOMATIC PLAYOFF BERTH</p><h3>Division Title Race</h3></div>
-              <span>{race.name} · {liveStandings ? "LIVE" : "ESPN totals"}</span>
-            </summary>
-            <p className="dp-points-race-note">The division winner automatically qualifies for the playoffs. Only divisions still up for grabs and teams that can still tie or finish with the best record are shown. {pointsDecide ? "Points For decides tied final records." : "Tied records are subject to the league tiebreaker."}</p>
-            <div className="dp-points-race-table"><table>
-              <thead><tr><th>Owner</th><th>Record</th><th>Best finish</th><th>{liveStandings?"Live PF":"PF"}</th></tr></thead>
-              <tbody>{race.contenders.map(t=>(
-                <tr key={t.ownerId} className={liveStandings?.liveDivisionLeaders?.get(String(race.id))===t.ownerId?"dp-live-division-winner":undefined}><td><b>{first(t.ownerName)}</b><small>{liveStandings?.liveDivisionLeaders?.get(String(race.id))===t.ownerId?"Live division winner":statusMap.get(t.ownerId)==="Division Leader"?"Official leader":"Still in contention"}</small><small>{t.games.map(g=>"W"+g.week+" vs "+g.opponent).join(" · ")}</small></td><td>{record(t)}</td><td>{t.best}</td><td><strong>{points(t.racePoints)}</strong><small>{t.gap===0?"Level with leader":t.gap>0?points(t.gap)+" behind leader":points(-t.gap)+" ahead of leader"}</small></td></tr>
-              ))}</tbody>
-            </table></div>
-            {race.showdown && <div className="dp-division-scenario">
-              <strong>Week {race.showdown.nextWeek} division showdown</strong>
-              <p>If {race.showdown.leader} loses to {race.showdown.leaderOpponent} and {race.showdown.chaser} beats {race.showdown.chaserOpponent} this week, both enter the final week at {race.showdown.tiedRecord}.</p>
-              <p><b>{race.showdown.leader}</b> vs {race.showdown.leaderNext} · <b>{race.showdown.chaser}</b> vs {race.showdown.chaserNext}</p>
-              <div className="dp-points-race-table"><table><thead><tr><th>Final-week result</th><th>Division outcome</th></tr></thead><tbody>
-                <tr><td>{race.showdown.leader} wins, {race.showdown.chaser} loses</td><td>{race.showdown.othersCanTieWin?"Tiebreaker may be needed":race.showdown.leader+" wins division"}</td></tr>
-                <tr><td>{race.showdown.chaser} wins, {race.showdown.leader} loses</td><td>{race.showdown.othersCanTieWin?"Tiebreaker may be needed":race.showdown.chaser+" wins division"}</td></tr>
-                <tr><td>Both win ({race.showdown.winningRecord})</td><td>{pointsDecide?(race.showdown.pointEdge.gap===0?"Points For currently tied":race.showdown.pointEdge.name+" holds tiebreaker by "+points(race.showdown.pointEdge.gap)+" pts"):"League tiebreaker"}{race.showdown.othersCanTieWin?"; others may tie":""}</td></tr>
-                <tr><td>Both lose ({race.showdown.losingRecord})</td><td>{pointsDecide?(race.showdown.pointEdge.gap===0?"Points For currently tied":race.showdown.pointEdge.name+" holds tiebreaker by "+points(race.showdown.pointEdge.gap)+" pts"):"League tiebreaker"}{race.showdown.othersCanTieLoss?"; other contenders may also tie":""}</td></tr>
-              </tbody></table></div>
-              <p>Winning keeps the automatic berth in reach; a loss may leave either team relying on the other result, tiebreakers or a wild card.</p>
-            </div>}
-          </HomeCategory>
-        ))}
-        {showPlayoffRace && <HomeCategory category="wild-card-race" className="dp-points-race dp-race-disclosure">
-          <summary className="dp-points-race-heading dp-race-toggle">
-            <div>
-              <p className="eyebrow">RECORD FIRST · POINTS FOR TIEBREAKER</p>
-              <h3>Wild Card Race</h3>
-            </div>
-            <span>{pointsRace.rows.length} {pointsRace.rows.length === 1 ? "team" : "teams"} · {liveStandings ? "LIVE" : "ESPN totals"}</span>
-          </summary>
-          <p className="dp-points-race-note">
-            Ranked by official win-loss record first, then live Points For when records are tied. {pointsDecide ? "Points For comes into play if teams finish with the same record." : "Final seeding follows the configured league tiebreaker."} Includes current wild cards (even if they have clinched) and eligible teams chasing a wild-card berth. Outright division leaders and eliminated teams are excluded. A division leader joins only when first place in an unclinched division is tied in the official standings. Clinched teams are marked separately.
-          </p>
-          {pointsRace.rows.length > 0 ? (
-            <div className="dp-points-race-table">
-              <table>
-                <thead><tr><th>Rank</th><th>Owner</th><th>Record</th><th>{liveStandings ? "Live PF" : "Points For"}</th></tr></thead>
-                <tbody>
-                  {pointsRace.rows.map((t,i)=>(
-                    <tr key={t.ownerId}>
-                      <td>{i+1}</td>
-                      <td><b>{t.ownerName}</b><small className={t.raceClinched?"dp-race-clinched":undefined}>{t.raceStatus}</small></td>
-                      <td>{record(t)}</td>
-                      <td><strong>{points(t.racePoints)}</strong></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : <p className="dp-points-race-note">No teams remaining in the wild-card race.</p>}
-          {pointsRace.fallback && <p className="dp-points-race-note">ESPN's published odds may be used when identifying contenders; 0% and 100% are not mathematical proof.</p>}
-        </HomeCategory>}
         {liveStandings?.comparisons.length > 0 && (
           <div className="dp-live-standing-gaps">
             <strong>Live playoff cutline · points-for race</strong>
