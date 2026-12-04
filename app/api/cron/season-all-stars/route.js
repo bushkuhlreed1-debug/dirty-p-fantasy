@@ -1,6 +1,5 @@
 import { revalidateTag } from "next/cache";
 import { getEspnLeague } from "../../../../lib/espn";
-import { getActiveSeason } from "../../../../lib/activeSeason";
 import { getEspnLiveScoreMap } from "../../../../lib/espnLiveScore";
 import { buildOwnerLookup, findSupabaseOwner } from "../../../../lib/leagueData";
 import { supabaseAdmin } from "../../../../lib/supabaseAdmin";
@@ -13,13 +12,13 @@ export async function GET(request) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
   const now = new Date();
-  const season = await getActiveSeason(now);
+  const league = await getEspnLeague();
+  const season = league.season;
   const key = `regular-season-all-stars:${season}`;
   const saved = await supabaseAdmin.from("notification_state").select("state_key").eq("state_key", key).maybeSingle();
   if (saved.error) throw saved.error;
   if (saved.data) return Response.json({ season, status: "published" });
 
-  const league = await getEspnLeague(season);
   const weeks = [];
   for (let period = 1; period <= league.regularSeasonMatchupCount; period++) {
     const games = league.matchups.filter(game => !game.isPlayoff && game.matchupPeriod === period);
