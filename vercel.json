@@ -7,7 +7,11 @@
     },
     {
       "path": "/api/cron/season-all-stars",
-      "schedule": "15 14 * 1,11,12 *"
+      "schedule": "15 14 * * *"
+    },
+    {
+      "path": "/api/cron/season-archive",
+      "schedule": "30 14 * * *"
     }
   ]
 }
