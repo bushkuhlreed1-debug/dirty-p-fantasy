@@ -1183,6 +1183,11 @@ export default async function GoatPage() {
         </section>
       )}
 
+      <HomeCategory category="scoring" preferenceScope="goat" className="owners-section">
+        <summary className="section-heading dp-home-category-toggle"><div><p className="eyebrow">THE FORMULA</p><h2>GOAT Scoring System</h2></div></summary>
+        <ScoringCard />
+      </HomeCategory>
+
       {seasonReview && (
         <HomeCategory category="season-review-2026" preferenceScope="goat" className="owners-section" id="season-ranking-review">
           <summary className="section-heading dp-home-category-toggle"><div><p className="eyebrow">2026 SEASON IN REVIEW</p><h2>How the GOAT Rankings Changed</h2></div><span>2025 → 2026</span></summary>
@@ -1236,11 +1241,6 @@ export default async function GoatPage() {
           ))}
         </div>
       </section>
-
-      <HomeCategory category="scoring" preferenceScope="goat" className="owners-section">
-        <summary className="section-heading dp-home-category-toggle"><div><p className="eyebrow">THE FORMULA</p><h2>GOAT Scoring System</h2></div></summary>
-        <ScoringCard />
-      </HomeCategory>
 
       {/* COMPACT EXPANDABLE HISTORY AFTER THE OWNER RANKINGS */}
 
