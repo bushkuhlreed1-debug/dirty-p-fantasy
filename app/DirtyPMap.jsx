@@ -77,9 +77,51 @@ const pastLocations = [
   {city:"Tucson",state:"AZ",lat:32.2226,lng:-110.9747},
   {city:"Palmdale",state:"CA",lat:34.5794,lng:-118.1165},
 ];
-const allLocations = [...currentLocations.map(l=>({...l,current:true})),...pastLocations.map(l=>({...l,current:false}))];
+// Confirmed former residents; dates and current residents are not inferred.
+const formerResidents = {
+  "Richardson, TX": [
+    "David"
+  ],
+  "College Station, TX": [
+    "Tyler",
+    "Brent"
+  ],
+  "Kyle, TX": [
+    "Reed"
+  ],
+  "West Columbia, TX": [
+    "Tres"
+  ],
+  "Huntsville, TX": [
+    "Tres",
+    "Cody"
+  ],
+  "Greenville, TX": [
+    "Jacob"
+  ],
+  "Fayetteville, AR": [
+    "Reed",
+    "Matt"
+  ],
+  "Fort Smith, AR": [
+    "Austin"
+  ],
+  "Louisville, KY": [
+    "David"
+  ],
+  "Palmdale, CA": [
+    "Cody"
+  ],
+  "Tucson, AZ": [
+    "Jacob"
+  ],
+  "Charlotte, NC": [
+    "Jacob"
+  ]
+};
+const allLocations = [...currentLocations.map(l=>({...l,current:true})),...pastLocations.map(l=>({...l,current:false}))].map(l=>({...l,formerResidents:formerResidents[l.city+", "+l.state]||[]}));
 const modes = [{value:"current",label:"Current"},{value:"all",label:"All-Time"},{value:"past",label:"Past Locations"}];
-const locationsFor = mode => allLocations.filter(l=>mode==="all"||(mode==="current"?l.current:!l.current));
+const locationsFor = mode => allLocations.filter(l=>mode==="all"||(mode==="current"?l.current:(!l.current||l.formerResidents.length>0)));
 
 export default function DirtyPMap() {
   const [mode,setMode] = useState("current");
@@ -215,7 +257,7 @@ export default function DirtyPMap() {
     for (const location of shown) {
       const icon = L.divIcon({
         className:"dirty-p-marker-wrapper",
-        html:location.current
+        html:location.current && mode!=="past"
           ? '<div class="dirty-p-marker"><div class="dirty-p-marker-pulse"></div><div class="dirty-p-marker-dot"></div></div>'
           : '<div style="height:15px;width:15px;background:#bc9450;border:2px solid #fff;border-radius:50%;box-shadow:0 1px 5px #0005;margin:3px;"></div>',
         iconSize:[22,22],iconAnchor:[11,11],popupAnchor:[0,-12],
@@ -225,8 +267,14 @@ export default function DirtyPMap() {
       const name = document.createElement("strong");
       name.textContent = location.city+", "+location.state;
       const status = document.createElement("div");
-      status.textContent = location.current?"Current league location":"Historical league location";
+      status.textContent = location.current?(mode==="past"?"Historical residence · also a current league location":"Current league location"):"Historical league location";
       popup.append(name,status);
+      if (location.formerResidents.length && mode!=="current") {
+        const residents = document.createElement("div");
+        residents.style.marginTop = "6px";
+        residents.textContent = "Former residents: "+location.formerResidents.join(", ");
+        popup.append(residents);
+      }
       marker.bindPopup(popup);
     }
     if (shown.length) map.fitBounds(L.latLngBounds(shown.map(l=>[l.lat,l.lng])),{padding:[42,42],maxZoom:5});
@@ -311,7 +359,7 @@ export default function DirtyPMap() {
 
       </div>
 
-      {mode!=="current"&&<p className="dp-map-archive-note">Virginia is also part of the historical footprint, but its city has not been confirmed. Owner assignments and years are not shown until verified.</p>}
+      {mode!=="current"&&<p className="dp-map-archive-note">Virginia is also part of the historical footprint, but its city has not been confirmed. Confirmed former residents appear when you tap a city in All-Time or Past Locations. Residence years and remaining owner assignments have not been confirmed.</p>}
       <style>{`
         .dp-map-view-switch{display:flex;gap:6px;margin:12px 0;flex-wrap:wrap;}
         .dp-map-view-switch button{flex:1;min-width:0;border:1px solid var(--dp-line);border-radius:8px;background:var(--dp-white);color:var(--dp-ink);padding:10px 6px;font:inherit;font-size:12px;font-weight:750;cursor:pointer;}
