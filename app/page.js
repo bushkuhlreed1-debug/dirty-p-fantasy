@@ -21,7 +21,7 @@ import { buildWeekHistory } from "../lib/weekHistory";
 
 export const dynamic = "force-dynamic";
 
-const CURRENT_SEASON = 2026;
+
 const PLAYOFF_TEAMS = 4;
 
 const RIVALS = [
@@ -1825,7 +1825,7 @@ export default async function Home() {
   }
 
   const {
-    currentSeason = CURRENT_SEASON,
+    currentSeason,
     currentWeek = 1,
     playoffTeamCount = PLAYOFF_TEAMS,
 
