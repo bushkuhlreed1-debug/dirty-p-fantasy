@@ -392,35 +392,42 @@ function GoatPointsBreakdown({ owner }) {
     {label:"Third-place game wins",count:owner.thirdPlaceCount,rate:GOAT_POINTS.THIRD_PLACE_WIN,points:owner.thirdPlacePoints},
     {label:"Regular-season points leader",count:owner.pointsLeaderYears.length,rate:GOAT_POINTS.REGULAR_POINTS_LEADER,points:owner.pointsLeaderBonus,years:owner.pointsLeaderYears},
     {label:"Best regular-season record",count:owner.bestRecordYears.length,rate:GOAT_POINTS.BEST_REGULAR_RECORD,points:owner.bestRecordBonus,years:owner.bestRecordYears},
-  ];
+  ].sort((a,b)=>b.points-a.points);
+  const maxPoints = Math.max(1,...rows.map(row=>row.points));
   return (
-    <HomeCategory category={"points-"+owner.id} preferenceScope="goat-breakdown" className="dp-goat-breakdown" defaultOpen={true}>
-      <summary className="dp-goat-breakdown-summary"><strong>GOAT Points Breakdown</strong><span>{owner.goatScore} pts</span></summary>
-      <table className="dp-goat-breakdown-table" aria-label={"GOAT points breakdown for "+owner.name}>
-        <thead><tr><th scope="col">Achievement</th><th scope="col">Earned</th><th scope="col">Points</th></tr></thead>
-        <tbody>{rows.map(row=><tr key={row.label}><th scope="row">{row.label}{row.years?.length>0&&<small>{row.years.join(", ")}</small>}</th><td>{row.count} × {row.rate}</td><td className="dp-goat-breakdown-points">+{row.points}</td></tr>)}</tbody>
-        <tfoot><tr><th scope="row" colSpan={2}>Total GOAT Points</th><td>{owner.goatScore}</td></tr></tfoot>
-      </table>
+    <section className="dp-goat-breakdown" aria-label={"GOAT points breakdown for "+owner.name}>
+      <div className="dp-goat-breakdown-heading"><strong>GOAT Points Breakdown</strong><span>{owner.goatScore} pts</span></div>
+      <div className="dp-goat-breakdown-body">
+        {rows.map(row=>(
+          <div className="dp-goat-breakdown-row" key={row.label}>
+            <div className="dp-goat-breakdown-line"><strong>{row.label}</strong><b>+{row.points}</b></div>
+            <div className="dp-goat-breakdown-track" aria-hidden="true">
+              <div className={"dp-goat-breakdown-bar"+(row.label==="Championship titles"?" dp-goat-breakdown-title-bar":"")} style={{width:(100*row.points/maxPoints)+"%"}} />
+            </div>
+            <div className="dp-goat-breakdown-meta"><span>{row.count} × {row.rate} pts each</span>{row.years?.length>0&&<span>{row.years.join(", ")}</span>}</div>
+          </div>
+        ))}
+        <div className="dp-goat-breakdown-total"><strong>Total GOAT Points</strong><b>{owner.goatScore}</b></div>
+      </div>
       <style>{`
-        .dp-goat-breakdown { margin:0 16px 14px; min-width:0; border:1px solid var(--dp-line); border-radius:12px; overflow:hidden; background:var(--dp-raised); }
-        .dp-goat-breakdown-summary { display:flex; align-items:center; gap:10px; padding:12px; cursor:pointer; list-style:none; }
-        .dp-goat-breakdown-summary::-webkit-details-marker {display:none;}
-        .dp-goat-breakdown-summary strong {font-size:14px; flex:1;}
-        .dp-goat-breakdown-summary span {font-size:12px; font-weight:800;color:var(--dp-gold);white-space:nowrap;}
-        .dp-goat-breakdown-summary::after {content:"▾";color:var(--dp-muted);}
-        .dp-goat-breakdown[open]>.dp-goat-breakdown-summary::after {content:"▴";}
-        .dp-goat-breakdown-table {width:100%; border-collapse:collapse; table-layout:fixed; font-size:12px; font-variant-numeric:tabular-nums;}
-        .dp-goat-breakdown-table th,.dp-goat-breakdown-table td {padding:9px 10px; border-top:1px solid var(--dp-line);vertical-align:middle; text-align:right;}
-        .dp-goat-breakdown-table th:first-child {text-align:left; width:54%; overflow-wrap:break-word;}
-        .dp-goat-breakdown-table thead th {font-size:10px; text-transform:uppercase; color:var(--dp-muted);}
-        .dp-goat-breakdown-table tbody th {font-weight:600; color:var(--dp-ink);}
-        .dp-goat-breakdown-table tbody th small {display:block; color:var(--dp-muted);font-size:10px; margin-top:3px;}
-        .dp-goat-breakdown-table td {white-space:nowrap;}
-        .dp-goat-breakdown-points {font-weight:750; color:var(--dp-gold);}
-        .dp-goat-breakdown-table tfoot {font-weight:850;background:var(--dp-soft);color:var(--dp-ink);}
-        @media(max-width:450px){.dp-goat-breakdown{margin:0 8px 12px;}.dp-goat-breakdown-table th,.dp-goat-breakdown-table td{padding:9px 6px;}.dp-goat-breakdown-table{font-size:11px;}}
+        .dp-goat-breakdown {margin:0 16px 14px;min-width:0;border:1px solid var(--dp-line);border-radius:12px;overflow:hidden;background:var(--dp-raised);}
+        .dp-goat-breakdown-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-bottom:1px solid var(--dp-line);}
+        .dp-goat-breakdown-heading strong {font-size:14px;color:var(--dp-ink);}
+        .dp-goat-breakdown-heading span {font-size:13px;font-weight:800;color:var(--dp-gold);white-space:nowrap;}
+        .dp-goat-breakdown-body {padding:14px;display:grid;gap:14px;font-variant-numeric:tabular-nums;}
+        .dp-goat-breakdown-row {display:grid;gap:5px;min-width:0;}
+        .dp-goat-breakdown-line {display:flex;justify-content:space-between;align-items:baseline;gap:10px;}
+        .dp-goat-breakdown-line strong {font-size:12px;line-height:1.35;font-weight:650;color:var(--dp-ink);}
+        .dp-goat-breakdown-line b {font-size:13px;color:var(--dp-ink);white-space:nowrap;}
+        .dp-goat-breakdown-track {height:7px;border-radius:999px;background:var(--dp-line);overflow:hidden;}
+        .dp-goat-breakdown-bar {height:100%;border-radius:999px;background:#487653;}
+        .dp-goat-breakdown-title-bar {background:var(--dp-gold);}
+        .dp-goat-breakdown-meta {display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;color:var(--dp-muted);font-size:10px;line-height:1.4;}
+        .dp-goat-breakdown-total {display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--dp-line);padding-top:12px;color:var(--dp-ink);font-size:13px;}
+        .dp-goat-breakdown-total b {font-size:20px;color:var(--dp-gold);}
+        @media(max-width:450px){.dp-goat-breakdown{margin:0 8px 12px;}.dp-goat-breakdown-heading,.dp-goat-breakdown-body{padding:12px;}}
       `}</style>
-    </HomeCategory>
+    </section>
   );
 }
 
