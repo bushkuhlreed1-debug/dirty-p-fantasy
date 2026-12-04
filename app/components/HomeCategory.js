@@ -2,32 +2,43 @@
 
 import { useLayoutEffect, useRef } from "react";
 
-export default function HomeCategory({ category, className, children }) {
+export default function HomeCategory({ category, className = "", children, defaultOpen = false, id, preferenceScope = "home", ...props }) {
   const detailsRef = useRef(null);
-  const storageKey = `dirty-p:home-category:${category}`;
+  const storageKey = `dirty-p:${preferenceScope}-category:${category}`;
 
   useLayoutEffect(() => {
     const details = detailsRef.current;
+    if (!details) return;
     try {
       const saved = window.localStorage.getItem(storageKey);
-      if (saved !== null) details.open = saved === "open";
+      details.open = saved === null ? defaultOpen : saved === "open";
     } catch {
-      // The disclosure still works when storage is unavailable.
+      details.open = defaultOpen;
     }
-  }, [storageKey]);
+    function openForHash() {
+      const hash = window.location.hash;
+      if (!hash) return;
+      let target;
+      try { target = document.getElementById(decodeURIComponent(hash.slice(1))); } catch { return; }
+      if (target && (target === details || details.contains(target))) {
+        details.open = true;
+        requestAnimationFrame(() => target.scrollIntoView({block:"start"}));
+      }
+    }
+    openForHash();
+    window.addEventListener("hashchange", openForHash);
+    return () => window.removeEventListener("hashchange", openForHash);
+  }, [storageKey, defaultOpen]);
 
   function remember(event) {
     if (event.target !== event.currentTarget) return;
-
     try {
       window.localStorage.setItem(storageKey, event.currentTarget.open ? "open" : "closed");
-    } catch {
-      // Toggling remains available without storage.
-    }
+    } catch {}
   }
 
   return (
-    <details ref={detailsRef} className={`${className} dp-home-category`} onToggle={remember}>
+    <details {...props} id={id} ref={detailsRef} open={defaultOpen} className={`${className} dp-home-category`} onToggle={remember}>
       {children}
     </details>
   );
