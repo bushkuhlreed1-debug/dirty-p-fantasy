@@ -1,5 +1,4 @@
 import {NextResponse} from "next/server";
-import {createHmac,timingSafeEqual} from "node:crypto";
 import {getLeagueData} from "../../../lib/leagueData";
 import {buildResearchData,buildFranchiseStock} from "../../../lib/discoveryResearch";
 import {officialGames,isRegularMatchup} from "../../../lib/careerMilestones";
@@ -8,15 +7,11 @@ import {research} from "../../../lib/intelligenceResearch";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 export const maxDuration=60;
-const MODEL="openai/gpt-5.4-mini", COOKIE="dp_intel_session";
+const MODEL="openai/gpt-5.4-mini";
 const rates=new Map();
 const reply=(body,status=200)=>NextResponse.json(body,{status,headers:{"Cache-Control":"no-store"}});
-const secret=()=>process.env.DIRTY_P_INTEL_ACCESS_CODE||"";
-const equals=(a,b)=>{const x=Buffer.from(String(a||"")),y=Buffer.from(String(b||""));return x.length===y.length&&timingSafeEqual(x,y);};
-const signature=(expiry)=>createHmac("sha256",secret()).update("dirty-p-intelligence:"+expiry).digest("hex");
-function authorized(req){if(!secret())return false;const [expiry,sig]=(req.cookies.get(COOKIE)?.value||"").split(".");return Number(expiry)>Date.now()&&Number(expiry)<Date.now()+31*86400000&&equals(sig,signature(expiry));}
 function allow(key,limit,period){const now=Date.now();if(rates.size>2000){for(const [k,v] of rates)if(v.until<=now)rates.delete(k);if(rates.size>2000)rates.clear();}let v=rates.get(key);if(!v||v.until<=now)v={count:0,until:now+period};v.count++;rates.set(key,v);return v.count<=limit;}
-export async function GET(req){return reply({configured:!!secret(),authorized:authorized(req)});}
+export async function GET(){return reply({configured:Boolean(process.env.AI_GATEWAY_API_KEY||process.env.VERCEL_OIDC_TOKEN)});}
 const num=v=>Number(v)||0;
 const round=x=>Math.round(x*100)/100;
 function exactMatchupStats(games,args,ownerNames){
@@ -34,16 +29,9 @@ function exactMatchupStats(games,args,ownerNames){
 const tools=[{type:"function",function:{name:"query_league_statistics",description:"Run the existing verified statistical engine for supported queries, including GOAT, schedule luck, historical eras, turnaround, drought, head-to-head, playoff conversion, and trends. Use actual league owner names.",parameters:{type:"object",properties:{question:{type:"string"}},required:["question"],additionalProperties:false}}},{type:"function",function:{name:"matchup_statistics",description:"Exact archive calculations for an owner's completed games, streaks, scores, opponent and rolling game windows. Use for arithmetic instead of guessing.",parameters:{type:"object",properties:{owner_id:{type:"integer"},opponent_id:{type:"integer"},from_year:{type:"integer"},to_year:{type:"integer"},scope:{type:"string",enum:["regular","postseason","all"]},window_games:{type:"integer"}},required:["owner_id"],additionalProperties:false}}}];
 export async function POST(req){
  const origin=req.headers.get("origin");if(origin&&origin!==req.nextUrl.origin)return reply({error:"Invalid origin."},403);
- if(!secret())return reply({error:"Private AI access has not been configured."},503);
  const ip=(req.headers.get("x-vercel-forwarded-for")||req.headers.get("x-forwarded-for")||"unknown").split(",")[0].trim();
  if(Number(req.headers.get("content-length")||0)>45000)return reply({error:"Request too large."},413);
  let body;try{const raw=await req.text();if(raw.length>45000)return reply({error:"Request too large."},413);body=JSON.parse(raw);}catch{return reply({error:"Invalid request."},400);}
- if(typeof body?.accessCode==="string"){
-  if(!allow("login:"+ip,12,600000))return reply({error:"Too many unlock attempts. Try again later."},429);
-  if(!equals(body.accessCode,secret()))return reply({error:"Incorrect private access code."},401);
-  const expiry=String(Date.now()+30*86400000);const res=reply({authorized:true});res.cookies.set(COOKIE,expiry+"."+signature(expiry),{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"strict",path:"/",maxAge:30*86400});return res;
- }
- if(!authorized(req))return reply({error:"Unlock private AI access first."},401);
  if(!allow("ask:"+ip,12,60000))return reply({error:"Too many questions. Try again in a minute."},429);
  const question=typeof body?.question==="string"?body.question.trim().slice(0,3000):"";
  if(!question)return reply({error:"Enter a question."},400);
