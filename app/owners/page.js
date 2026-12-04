@@ -108,8 +108,14 @@ function postseasonRecords(games, owners) {
 
 function OwnerCard({ owner }) {
   return (
-    <article className="owner-card dp-directory-detail">
-
+    <HomeCategory category={"owner-"+owner.id} preferenceScope="owners" defaultOpen className="dp-directory-owner">
+      <summary className="dp-directory-row dp-home-category-toggle">
+        <div className="dp-directory-name"><strong style={foundingOwnerName(owner.name)?{color:"#9a6c28"}:undefined} title={foundingOwnerName(owner.name)?"Founding member · 2014":undefined}>{owner.name}</strong><small>{owner.team || (owner.firstYear && owner.lastYear ? owner.firstYear+"–"+owner.lastYear : "Former owner")}</small></div>
+        <div className="dp-directory-stat"><small>SEASONS</small><b>{owner.seasons}</b></div>
+        <div className="dp-directory-stat"><small>REG. RECORD</small><b>{formatRecord(owner.wins,owner.losses,owner.ties)}</b></div>
+        <div className="dp-directory-stat dp-directory-title"><small>TITLES</small><b>{owner.titles}</b></div>
+      </summary>
+      <article className="owner-card dp-directory-detail">
       <div className="owner-card-top">
         <div>
           <span className="owner-status">
@@ -195,6 +201,7 @@ function OwnerCard({ owner }) {
         </Link>
       </div>
     </article>
+    </HomeCategory>
   );
 }
 
@@ -377,13 +384,13 @@ export default async function OwnersPage() {
           </div>
           <span>{active.length} Owners · <span style={{color:"#9a6c28"}}>Gold = founding member</span></span>
         </div>
-        <div className="owners-grid">
+        <div className="dp-directory-list">
           {active.map((o) => <OwnerCard key={o.id} owner={o} />)}
         </div>
       </section>
 
       {former.length > 0 && (
-        <HomeCategory category="former-owners" preferenceScope="owners" className="owners-section former-owners-section">
+        <HomeCategory category="former-owners" preferenceScope="owners" defaultOpen className="owners-section former-owners-section">
           <summary className="section-heading dp-home-category-toggle">
             <div>
               <p className="eyebrow">LEAGUE HISTORY</p>
