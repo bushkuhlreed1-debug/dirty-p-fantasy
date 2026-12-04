@@ -14,3 +14,10 @@
 .weekly-payout-scroll { overflow-x: auto; }
 .weekly-payout-status { min-height: 36px; padding: 4px 10px; border: 1px solid var(--dp-line); border-radius: 8px; background: var(--dp-soft); color: var(--dp-ink); font: inherit; font-weight: 750; cursor: pointer; }
 .weekly-payout-status[aria-pressed="true"] { border-color: var(--dp-pear-line); background: var(--dp-pear-wash); color: var(--dp-green); }
+
+.weekly-payout-savebar { position:sticky; bottom:calc(8px + env(safe-area-inset-bottom,0px)); display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:16px; padding:12px; background:var(--dp-white); border:1px solid var(--dp-line); border-radius:12px; box-shadow:0 4px 16px #0000000c; }
+.weekly-payout-savebar > div { font-size:13px; color:var(--dp-muted); }
+.weekly-payout-save { flex-shrink:0; border:0; border-radius:9px; padding:10px 15px; min-height:44px; background:var(--dp-pear-dark); color:#fff; font:inherit; font-weight:750; cursor:pointer; }
+.weekly-payout-save:disabled { opacity:.5; cursor:default; }
+.weekly-payout-saved { color:var(--dp-green); font-weight:650; }
+.weekly-payout-error { color:#a72c36; }
