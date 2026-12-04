@@ -1268,8 +1268,13 @@ export default async function RecordsPage() {
       </nav>
 
       {featuredMoment && (
-        <section className="owners-section" id="this-week-in-history" style={{scrollMarginTop:16}}>
-          <div className="section-heading"><div><p className="eyebrow">FROM THE ARCHIVE</p><h2>This Week in Dirty P History</h2></div><span>Week {historyWeek}</span></div>
+        <details className="owners-section dp-record-history-disclosure" id="this-week-in-history" style={{scrollMarginTop:16}}>
+          <summary className="section-heading" style={{cursor:"pointer",listStyle:"none",alignItems:"center",gap:8}}><div><p className="eyebrow">FROM THE ARCHIVE</p><h2>This Week in Dirty P History</h2></div><span style={{whiteSpace:"nowrap"}}>Week {historyWeek} <span className="dp-record-history-chevron" aria-hidden="true">⌄</span></span></summary>
+          <style>{`
+            .dp-record-history-disclosure > summary::-webkit-details-marker { display:none; }
+            .dp-record-history-chevron { display:inline-block; margin-left:4px; transition:transform .15s ease; }
+            .dp-record-history-disclosure[open] > summary .dp-record-history-chevron { transform:rotate(180deg); }
+          `}</style>
           <article className="owner-card" style={{padding:16}}>
             <p className="eyebrow">{featuredMoment.year} · {featuredMoment.label}</p>
             <h3 style={{margin:"8px 0"}}>{featuredMoment.title}</h3>
@@ -1279,7 +1284,7 @@ export default async function RecordsPage() {
               {weekMoments.filter(m=>m.key!==featuredMoment.key).map(m=><div key={m.key} style={{paddingTop:12,marginTop:12,borderTop:"1px solid var(--dp-line)"}}><small>{m.year} · {m.label}</small><h4 style={{margin:"4px 0"}}>{m.title}</h4><p>{m.detail}</p></div>)}
             </details>}
           </article>
-        </section>
+        </details>
       )}
 
       {/* WEEKLY RECORDS */}
