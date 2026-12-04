@@ -4,6 +4,8 @@ import { supabase } from "../../../lib/supabase";
 import { getSeasonAllStars } from "../../../lib/seasonAllStars";
 import { getOwnerPlayerRecord } from "../../../lib/ownerPlayerRecord";
 import { getLeagueData } from "../../../lib/leagueData";
+import { historicalGoatTimeline, getGameKey as goatGameKey, isCompletedGame as isGoatCompletedGame } from "../../../lib/goatTimeline";
+import { regularSeasonFinished } from "../../../lib/regularSeasonFinished";
 import { buildWeeklyHighScores, formatHighScoreMoney } from "../../../lib/weeklyHighScores";
 
 export const dynamic = "force-dynamic";
@@ -313,7 +315,7 @@ function ExpandableSection({
     <HomeCategory category={title.toLowerCase().replace(/[^a-z0-9]+/g,"-")} preferenceScope="owner-profile" className="dp-profile-details">
       <summary className="dp-profile-summary">
         <div>
-          <strong>{title}</strong>
+          <strong><span className="dp-legacy-section-icon" aria-hidden="true">{{"Career Achievements":"🏆","Year-by-Year Season History":"▦","All-Franchise Team":"★","Head-to-Head":"↔","Highs & Lows":"↗","Weekly Payout History":"$","Team Name History":"↺","Every Game":"☷"}[title] || "·"}</span>{title}</strong>
 
           {count !== undefined && (
             <span>
@@ -619,7 +621,9 @@ export default async function OwnerProfile({ params }) {
     getSeasonAllStars(),
   ]);
   const allStarSelections = allStars?.seasons.length ? allStars.selectionCounts[ownerId] ?? 0 : "—";
-  const highScores = buildWeeklyHighScores(leagueData).totals.get(ownerId);
+  const weeklyAwards = buildWeeklyHighScores(leagueData);
+  const highScores = weeklyAwards.totals.get(ownerId);
+  const payoutHistory = weeklyAwards.awards.filter(a=>a.winnerIds.length===1 && a.winnerIds[0]===ownerId).sort((a,b)=>b.year-a.year||b.week-a.week);
 
   // ====================================================
   // COMBINE AND DEDUPLICATE
@@ -863,8 +867,8 @@ export default async function OwnerProfile({ params }) {
 
   const completedSeasons = seasons.filter(
     (season) =>
-      Number(season.season_year) <
-      Number(currentSeason)
+      Number(season.season_year) < Number(currentSeason) ||
+      (Number(season.season_year) === Number(currentSeason) && regularSeasonFinished(leagueData))
   );
 
   const bestSeason = [...completedSeasons].sort(
@@ -989,6 +993,20 @@ export default async function OwnerProfile({ params }) {
       Boolean(season.championship_appearance)
   ).length;
 
+  const titleYears = seasons.filter(s=>Boolean(s.champion)).map(s=>Number(s.season_year)).sort((a,b)=>a-b);
+  const firstYear = seasons.length ? Math.min(...seasons.map(s=>Number(s.season_year))) : null;
+  const lastYear = seasons.length ? Math.max(...seasons.map(s=>Number(s.season_year))) : null;
+  const playoffAppearances = seasons.filter(s=>Boolean(s.playoff_appearance)).length;
+  const goatCompletedKeys = new Set(completedCurrentMatchups.filter(g=>g.completed===true || g.is_final===true || String(g.status||"").toUpperCase()==="FINAL").map(goatGameKey));
+  const goatCompletedGames = (leagueData.matchups || []).filter(g=>isGoatCompletedGame(g,currentSeason,goatCompletedKeys));
+  const goatTimeline = historicalGoatTimeline({owners:liveOwners,seasonResults:liveSeasonResults,completedGames:goatCompletedGames});
+  const goatStanding = goatTimeline.snapshots.at(-1)?.rankings.find(r=>r.ownerId===ownerId);
+  const careerSummary = seasons.length
+    ? owner.name+" has competed in "+seasons.length+" Dirty P "+(seasons.length===1?"season":"seasons")+(firstYear===lastYear?" ("+firstYear+")":" ("+firstYear+"–"+lastYear+")")+". "+
+      (championships ? (championships===1?"Won the league championship in ":"Won league championships in ")+titleYears.join(", ")+". " : "No league championships yet. ")+
+      "Reached the playoffs "+playoffAppearances+" "+(playoffAppearances===1?"time":"times")+" and the finals "+finalsAppearances+" "+(finalsAppearances===1?"time":"times")+"."
+    : "No archived seasons are available for this owner yet.";
+
   // ====================================================
   // PAGE
   // ====================================================
@@ -1014,68 +1032,25 @@ export default async function OwnerProfile({ params }) {
 
       {/* OWNER HERO */}
 
-      <section className="owner-profile-hero">
-        <p className="eyebrow">
-          {currentTeam
-            ? "ACTIVE OWNER"
-            : "FORMER OWNER"}
-        </p>
-
+      <section className={"owner-profile-hero dp-legacy-hero"+(championships?" dp-legacy-champion":"")}>
+        <p className="eyebrow">{currentTeam?"ACTIVE OWNER":"FORMER OWNER"}{firstYear?" · "+(currentTeam?"SINCE "+firstYear:firstYear+"–"+lastYear):""}</p>
         <h1>{owner.name}</h1>
-
-        <p>
-          {liveTeamName || "Dirty P Franchise"}
-        </p>
-
-        {/* ALWAYS VISIBLE CAREER SUMMARY */}
-
-        <div className="dp-profile-stats">
-          <ProfileStat
-            label="REGULAR-SEASON RECORD"
-            value={formatRecord(
-              regularWins,
-              regularLosses,
-              regularTies
-            )}
-          />
-
-          <ProfileStat
-            label="REGULAR-SEASON WIN %"
-            value={`${formatPercentage(
-              regularWins,
-              regularLosses,
-              regularTies
-            )}%`}
-          />
-
-          <ProfileStat
-            label="ALL-STAR SELECTIONS"
-            value={allStarSelections}
-          />
-
-          <ProfileStat label="WEEKLY HIGH-SCORE WINS" value={highScores?.wins ?? 0} />
-          <ProfileStat label="HIGH-SCORE PRIZE MONEY" value={formatHighScoreMoney(highScores?.earnings ?? 0)} />
-
-          <ProfileStat
-            label="CHAMPIONSHIPS"
-            value={championships}
-          />
-
-          <ProfileStat
-            label="FINALS"
-            value={finalsAppearances}
-          />
-
-          <ProfileStat
-            label="PLAYOFF RECORD"
-            value={recordFromGames(playoffGames)}
-          />
-
-          <ProfileStat
-            label="CONSOLATION RECORD"
-            value={recordFromGames(consolationGames)}
-          />
+        <p className="dp-legacy-team">{liveTeamName || "Dirty P Franchise"}</p>
+        <div className="dp-legacy-hero-stats">
+          <div><span>CHAMPIONSHIPS</span><strong className={championships?"dp-legacy-gold":""}>{championships>0?"🏆 ":""}{championships}</strong></div>
+          <Link href="/goat"><span>ALL-TIME GOAT RANK</span><strong>{goatStanding?"#"+goatStanding.rank:"—"}</strong>{goatStanding && <small>{goatStanding.score} GOAT points →</small>}</Link>
         </div>
+        {titleYears.length>0 && <div className="dp-legacy-title-years" aria-label="Championship years">{titleYears.map(year=><span key={year}>{year} CHAMPION</span>)}</div>}
+      </section>
+
+      <section className="dp-legacy-overview" aria-label="Career overview">
+        <p className="eyebrow">CAREER AT A GLANCE</p>
+        <div className="dp-profile-stats dp-legacy-quickstats">
+          <ProfileStat label="SEASONS" value={seasons.length} />
+          <ProfileStat label="REGULAR-SEASON RECORD" value={formatRecord(regularWins,regularLosses,regularTies)} />
+          <ProfileStat label="REGULAR-SEASON WIN %" value={formatPercentage(regularWins,regularLosses,regularTies)+"%"} />
+        </div>
+        <p className="dp-legacy-summary">{careerSummary}</p>
       </section>
 
       {/* PAGE NAV */}
@@ -1097,6 +1072,16 @@ export default async function OwnerProfile({ params }) {
           ================================================== */}
 
       <div className="dp-profile-sections">
+        <ExpandableSection title="Career Achievements">
+          <div className="dp-profile-stats dp-legacy-achievements">
+            <ProfileStat label="CHAMPIONSHIPS" value={championships} />
+            <ProfileStat label="FINALS APPEARANCES" value={finalsAppearances} />
+            <ProfileStat label="PLAYOFF APPEARANCES" value={playoffAppearances} />
+            <ProfileStat label="PLAYOFF RECORD" value={recordFromGames(playoffGames)} />
+            <ProfileStat label="CONSOLATION RECORD" value={recordFromGames(consolationGames)} />
+            <ProfileStat label="ALL-STAR SELECTIONS" value={allStarSelections} />
+          </div>
+        </ExpandableSection>
 
         {/* YEAR-BY-YEAR SEASON HISTORY */}
 
@@ -1332,6 +1317,15 @@ export default async function OwnerProfile({ params }) {
               </span>
             </div>
           </div>
+        </ExpandableSection>
+
+        <ExpandableSection title="Weekly Payout History" count={payoutHistory.length}>
+          <div className="dp-profile-stats dp-legacy-achievements">
+            <ProfileStat label="WEEKLY HIGH-SCORE WINS" value={highScores?.wins ?? 0} />
+            <ProfileStat label="PRIZE MONEY EARNED" value={formatHighScoreMoney(highScores?.earnings ?? 0)} />
+          </div>
+          {payoutHistory.length ? <div className="dp-profile-table-wrap"><table className="dp-profile-table"><thead><tr><th>Season</th><th>Week</th><th>Points</th></tr></thead><tbody>{payoutHistory.map(a=><tr key={a.year+":"+a.week}><td>{a.year}</td><td>{a.week}</td><td>{formatScore(a.points)}</td></tr>)}</tbody></table></div> : <p>No archived weekly high-score prizes.</p>}
+          <p className="dp-legacy-payout-note">Prize money earned is not a confirmation of payment. <Link href="/scoreboard">Weekly payout winners →</Link></p>
         </ExpandableSection>
 
         {/* TEAM NAME HISTORY */}
@@ -1724,6 +1718,31 @@ export default async function OwnerProfile({ params }) {
             padding: 12px;
           }
         }
+        .dp-legacy-hero { background:linear-gradient(125deg,#183e2a,#355e3c);color:#fff;border:1px solid #466748; }
+        .dp-legacy-hero.dp-legacy-champion { border-color:#c39d55; }
+        .dp-legacy-hero h1 { color:#fff; }
+        .dp-legacy-hero .eyebrow,.dp-legacy-hero p.dp-legacy-team {color:#dce8d8;}
+        .dp-legacy-hero-stats {display:grid;grid-template-columns:1fr 1fr;gap:14px;border-top:1px solid #ffffff38;padding-top:18px;margin-top:20px;}
+        .dp-legacy-hero-stats > * {display:flex;flex-direction:column;gap:4px;min-width:0;color:#fff;text-decoration:none;}
+        .dp-legacy-hero-stats span,.dp-legacy-hero-stats small {color:#dce8d8;font-size:11px;font-weight:700;letter-spacing:.04em;}
+        .dp-legacy-hero-stats strong {font-size:clamp(25px,5vw,38px);font-variant-numeric:tabular-nums;}
+        .dp-legacy-hero-stats .dp-legacy-gold {color:#f2d18a;}
+        .dp-legacy-title-years {display:flex;flex-wrap:wrap;gap:7px;margin-top:17px;}
+        .dp-legacy-title-years span {border:1px solid #e3c477;color:#f8e3b2;border-radius:6px;padding:5px 9px;font-size:10px;font-weight:800;letter-spacing:.06em;}
+        .dp-legacy-overview {margin:20px auto;max-width:1200px;}
+        .dp-legacy-overview .eyebrow {margin:0 0 8px;}
+        .dp-profile-stats.dp-legacy-quickstats {grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0;}
+        .dp-legacy-quickstats .dp-profile-stat {background:var(--dp-white);padding:12px 8px;text-align:center;gap:5px;}
+        .dp-legacy-quickstats .dp-profile-stat strong {font-size:clamp(16px,4vw,25px);}
+        .dp-legacy-quickstats .dp-profile-stat span {font-size:9px;letter-spacing:0;}
+        .dp-legacy-summary {color:var(--dp-muted);font-size:13px;line-height:1.6;margin:12px 0 0;}
+        .dp-legacy-achievements {margin:0 0 14px;gap:8px;}
+        .dp-legacy-achievements .dp-profile-stat {background:var(--dp-white);}
+        .dp-profile-summary strong {display:flex;align-items:center;gap:9px;font-size:15px;}
+        .dp-profile-summary strong .dp-legacy-section-icon {display:inline-flex;justify-content:center;width:20px;color:var(--dp-gold);font-size:17px;font-weight:800;flex-shrink:0;}
+        .dp-profile-details {background:var(--dp-white);}
+        .dp-legacy-payout-note {font-size:12px;color:var(--dp-muted);margin:12px 0 0;}
+        @media (max-width:480px){.dp-legacy-hero{padding:22px 16px;}.dp-profile-summary{padding:13px;}.dp-legacy-quickstats .dp-profile-stat{padding:10px 4px;}.dp-legacy-hero-stats span{font-size:10px;}}
       `}</style>
 
     </main>
