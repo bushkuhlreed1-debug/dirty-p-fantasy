@@ -306,6 +306,7 @@ export default function DirtyPMap() {
         ["Current residents",location.currentResidents,location.current?"Not assigned yet":"None recorded"],
         ["Former residents during league tenure",location.formerResidents,"None recorded"],
       ]){
+        if (!names.length) continue;
         const section=document.createElement("div");
         section.className="dp-map-popup-group "+(label.startsWith("Current")?"dp-map-popup-current":"dp-map-popup-past");
         const heading=document.createElement("strong");
