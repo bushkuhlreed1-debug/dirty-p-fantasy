@@ -4,6 +4,7 @@ import {
   getGameKey,
   isCompletedGame,
   historicalGoatTimeline,
+  regularSeasonAwardCutoff,
 } from "../../../lib/goatTimeline";
 import GoatRankingTimeline from "../../components/GoatRankingTimeline";
 
@@ -63,6 +64,7 @@ export default async function GoatHistoryPage() {
     owners,
     seasonResults,
     completedGames,
+    regularSeasonThroughYear: regularSeasonAwardCutoff(league),
   });
 
   return (
