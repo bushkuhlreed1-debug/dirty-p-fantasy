@@ -1645,7 +1645,26 @@ function MatchupCard({
         </div>
       )}
 
-      {matchup.postseasonHighlight && <div className="dp-postseason-stakes">{matchup.postseasonHighlight === "last" ? "LAST PLACE ON THE LINE · Loser finishes 10th" : matchup.placement === 1 ? "CHAMPIONSHIP · Winner takes the title" : "CHAMPIONSHIP BRACKET · Winner advances to the final"}</div>}
+      {matchup.stageLabel && (matchup.placement === 1 ? (
+        <div className="dp-postseason-stakes dp-postseason-payouts">
+          <span>CHAMPIONSHIP · $500 IN PRIZES</span>
+          <div><span>Winner · Champion <b>$320</b></span><span>Runner-up <b>$180</b></span></div>
+        </div>
+      ) : matchup.placement === 3 ? (
+        <div className="dp-postseason-stakes dp-postseason-payouts dp-postseason-third">
+          <span>THIRD PLACE ON THE LINE</span>
+          <div><span>Winner · 3rd place <b>$100</b></span><span>Loser · 4th place</span></div>
+        </div>
+      ) : matchup.postseasonHighlight === "last" ? (
+        <div className="dp-postseason-stakes">LAST PLACE ON THE LINE · Loser finishes 10th</div>
+      ) : matchup.postseasonHighlight === "title" ? (
+        <div className="dp-postseason-stakes dp-postseason-payouts">
+          <span>CHAMPIONSHIP BRACKET</span>
+          <div><span>Winner · Advances to final, guaranteed <b>$180+</b></span><span>Loser · Plays for <b>$100</b></span></div>
+        </div>
+      ) : matchup.placement === 5 || matchup.placement === 7 ? (
+        <div className="dp-postseason-stakes dp-postseason-placement">Winner finishes {matchup.placement}th · Loser finishes {matchup.placement + 1}th</div>
+      ) : null)}
       <div className="dp-matchup-versus">
         {sides.map((side, index) => (
           <div
@@ -3150,6 +3169,11 @@ export default async function Home() {
         .dp-matchup-grid .dp-matchup-card.dp-postseason-last { border-color: #b74848; box-shadow: 0 5px 18px rgba(183,72,72,.16); }
         .dp-postseason-stakes { padding: 10px 14px; background: #78551c; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .3px; }
         .dp-postseason-last .dp-postseason-stakes { background: #993939; }
+        .dp-postseason-payouts > div { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-top: 8px; }
+        .dp-postseason-payouts > div > span { min-width: 0; background: rgba(255,255,255,.12); border-radius: 7px; padding: 8px; line-height: 1.4; overflow-wrap: anywhere; }
+        .dp-postseason-payouts b { display: block; font-size: 20px; letter-spacing: 0; }
+        .dp-postseason-third, .dp-postseason-placement { background: var(--dp-raised); color: var(--dp-ink); border-bottom: 1px solid var(--dp-line); }
+        .dp-postseason-third > div > span { background: var(--dp-soft); }
         .dp-gold {
           color: var(--dp-gold);
           font-size: 11px;
