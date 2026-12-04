@@ -79,6 +79,10 @@ const pastLocations = [
 ];
 // Confirmed former residents; dates and current residents are not inferred.
 const formerResidents = {
+  "San Marcos, TX": ["Devin", "Tres"],
+  "Rosharon, TX": ["Reed", "Tyler"],
+  "Friendswood, TX": ["Devin"],
+  "Pearland, TX": ["Every owner who has played in the league except Val and Matt"],
   "Richardson, TX": [
     "David"
   ],
@@ -359,7 +363,7 @@ export default function DirtyPMap() {
 
       </div>
 
-      {mode!=="current"&&<p className="dp-map-archive-note">Virginia is also part of the historical footprint, but its city has not been confirmed. Confirmed former residents appear when you tap a city in All-Time or Past Locations. Residence years and remaining owner assignments have not been confirmed.</p>}
+      {mode!=="current"&&<p className="dp-map-archive-note">Virginia is also part of the historical footprint, but its city has not been confirmed. Confirmed former residents appear when you tap a city in All-Time or Past Locations. Residence years have not been confirmed.</p>}
       <style>{`
         .dp-map-view-switch{display:flex;gap:6px;margin:12px 0;flex-wrap:wrap;}
         .dp-map-view-switch button{flex:1;min-width:0;border:1px solid var(--dp-line);border-radius:8px;background:var(--dp-white);color:var(--dp-ink);padding:10px 6px;font:inherit;font-size:12px;font-weight:750;cursor:pointer;}
