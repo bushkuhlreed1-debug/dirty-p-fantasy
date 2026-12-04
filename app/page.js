@@ -5,10 +5,7 @@ import { buildDiscoveryFacts, buildFranchiseStock } from "../lib/discoveryResear
 import { careerMilestones } from "../lib/careerMilestones";
 import { getCompletedSeasonChampion } from "../lib/completedSeasonChampion";
 import DidYouKnow from "./components/DidYouKnow";
-import {buildLegacyStakes,legacyStakesWeek} from "../lib/legacyFeatures";
-import {buildPlayoffPulse} from "../lib/liveFeatures";
 import HomeCategory from "./components/HomeCategory";
-import {LegacyStakes} from "./components/LegacyFeatures";
 import FranchiseStock from "./components/FranchiseStock";
 import NflLogoRibbon from "./components/NflLogoRibbon";
 
@@ -30,15 +27,11 @@ export default async function Home() {
   const close=recent.filter(g=>g.matchup_period===latestWeek).sort((a,b)=>Math.abs(a.home_score-a.away_score)-Math.abs(b.home_score-b.away_score))[0];
   const names=new Map(league.owners.map(o=>[Number(o.id),o.name]));
   const champion=getCompletedSeasonChampion(league);
-  let stakesPulse=null;
-  const stakesWeek=legacyStakesWeek(league);
-  try{if(!champion&&stakesWeek<=Number(league.regularSeasonMatchupCount))stakesPulse=buildPlayoffPulse(league,stakesWeek,new Map(),true);}catch{}
   const phase=champion?"Season complete":week>Number(league.regularSeasonMatchupCount||Infinity)?"Postseason":"Regular season";
   const milestones=[...careerMilestones(league).values()].filter(s=>teams.some(t=>Number(t.owner_id)===s.ownerId)).map(s=>({...s,target:(Math.floor(s.wins/25)+1)*25})).map(s=>({...s,distance:s.target-s.wins})).sort((a,b)=>a.distance-b.distance).slice(0,3);
   return <main className="page-shell">
     <NflLogoRibbon ownerNames={Object.fromEntries(teams.map(t=>[t.espn_team_id,t.owner_name]))}/>
     <header className="owners-hero dp-home-hero" style={{display:"flex",alignItems:"center",gap:14}}><Image src="/dirty-p-logo.png" width={76} height={76} alt="" priority/><div><p className="eyebrow">PEARLAND, TEXAS · EST. 2014</p><h1>Dirty P Fantasy Football</h1><p>Every season has a story.</p></div></header>
-    <LegacyStakes notes={buildLegacyStakes(league,stakesPulse)} compact seasonComplete={Boolean(champion)}/>
     <DidYouKnow facts={facts} preferenceScope="home"/>
     <HomeCategory category="season-central" preferenceScope="home" defaultOpen={true} className="section-block" style={{marginTop:20}}><summary className="section-heading dp-home-category-toggle"><div><p className="eyebrow">{year} · {phase}</p><h2>Season Central</h2></div><Link href="/season">Full season →</Link></summary><Link href="/season" style={tile}><div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:8}}>{[["Current week",week],["Matchups",scheduled.length],["Final",done.length]].map(([label,value])=><div key={label}><span style={{fontSize:12,color:"var(--dp-muted)"}}>{label}</span><strong style={{display:"block",fontSize:26}}>{value}</strong></div>)}</div><p style={{marginBottom:0,fontSize:13}}>Scoreboard, standings, playoff race and live record watch →</p></Link></HomeCategory>
     <HomeCategory category="around-the-league" preferenceScope="home" defaultOpen={false} className="section-block" style={{marginTop:20}}><summary className="section-heading dp-home-category-toggle"><div><p className="eyebrow">CURRENT LEAGUE NOTES</p><h2>Around the League</h2></div></summary><article className="dp-panel" style={{padding:16}}>
