@@ -1,5 +1,6 @@
 import { revalidateTag } from "next/cache";
 import { getEspnLeague } from "../../../../lib/espn";
+import { getActiveSeason } from "../../../../lib/activeSeason";
 import { getEspnLiveScoreMap } from "../../../../lib/espnLiveScore";
 import { buildOwnerLookup, findSupabaseOwner } from "../../../../lib/leagueData";
 import { supabaseAdmin } from "../../../../lib/supabaseAdmin";
@@ -12,7 +13,7 @@ export async function GET(request) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
   const now = new Date();
-  const season = now.getUTCFullYear() - Number(now.getUTCMonth() === 0);
+  const season = await getActiveSeason(now);
   const key = `regular-season-all-stars:${season}`;
   const saved = await supabaseAdmin.from("notification_state").select("state_key").eq("state_key", key).maybeSingle();
   if (saved.error) throw saved.error;
@@ -22,7 +23,7 @@ export async function GET(request) {
   const weeks = [];
   for (let period = 1; period <= league.regularSeasonMatchupCount; period++) {
     const games = league.matchups.filter(game => !game.isPlayoff && game.matchupPeriod === period);
-    if (!games.length || games.some(game => !game.completed)) {
+    if (games.length !== 5 || new Set(games.flatMap(g=>[g.homeEspnTeamId,g.awayEspnTeamId])).size!==10 || games.some(game => !game.completed)) {
       return Response.json({ season, status: "regular season in progress" });
     }
     const teamIds = games.flatMap(game => [game.homeEspnTeamId, game.awayEspnTeamId]);
@@ -67,6 +68,8 @@ export async function GET(request) {
       }
     }
   }
+  const seasonRow = await supabaseAdmin.from("seasons").upsert({year:season},{onConflict:"year",ignoreDuplicates:true});
+  if(seasonRow.error)throw seasonRow.error;
   const write = await supabaseAdmin.from("player_seasons").upsert([...totals.values()], {
     onConflict: "season_year,owner_id,espn_player_id",
   });
