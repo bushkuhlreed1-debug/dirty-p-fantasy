@@ -2854,7 +2854,7 @@ export default async function Home() {
             ))}
           </div>
           <small className="dp-feature-disclaimer">
-            Team records use the historical regular-season archive. The RB watch compares actual current regular-season starting-lineup points with the archived player-season benchmark; older player totals may include different scoring periods. Live scores can change until final.
+            Team records use the historical regular-season archive. The all-time player scoring watch compares actual current regular-season starting-lineup points with the highest archived player-season total across all positions; older player totals may include different scoring periods. Live scores can change until final.
           </small>
         </HomeCategory>
       )}
