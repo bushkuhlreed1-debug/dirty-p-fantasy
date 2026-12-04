@@ -2955,7 +2955,7 @@ export default async function Home() {
           LIVE SCOREBOARD
       ========================================== */}
 
-      {!isRegularSeason && !completedChampion && (
+      {!isRegularSeason && (
         <>
           {[
             ...(championshipSpotlight.length ? [{ category: "postseason-spotlight", title: "Championship & Last Place", games: championshipSpotlight }] : []),
