@@ -1,4 +1,5 @@
 import Link from "next/link";
+import HomeCategory from "../components/HomeCategory";
 
 function SelectionRecord({ count, owners, ownerNames }) {
   return (
@@ -25,7 +26,7 @@ export default function SeasonAllStars({ data, ownerNames }) {
   const leaders = counts.filter(([, count]) => count === mostSelections);
 
   return (
-    <details className="owners-section dp-home-category" id="season-all-stars" aria-labelledby="season-all-stars-title">
+    <HomeCategory category="season-all-stars" preferenceScope="records" className="owners-section" id="season-all-stars" aria-labelledby="season-all-stars-title">
       <summary className="section-heading dp-home-category-toggle">
         <h2 id="season-all-stars-title">Seasonal All-Star Teams</h2>
       </summary>
@@ -39,7 +40,7 @@ export default function SeasonAllStars({ data, ownerNames }) {
           </p>
           <div className="dp-all-stars-seasons">
             {seasons.map(({ year, lineup }) => (
-              <details className="dp-home-category" key={year}>
+              <HomeCategory category={"all-stars-"+year} preferenceScope="records" key={year}>
                 <summary className="dp-home-category-toggle">{year} All-Stars</summary>
                 <table className="dp-all-stars-table" aria-label={`${year} Dirty P All-Star Team`}>
                   <thead>
@@ -62,13 +63,13 @@ export default function SeasonAllStars({ data, ownerNames }) {
                     ))}
                   </tbody>
                 </table>
-              </details>
+              </HomeCategory>
             ))}
           </div>
         </>
       ) : (
         <p className="dp-all-stars-note">Seasonal All-Star lineups are unavailable.</p>
       )}
-    </details>
+    </HomeCategory>
   );
 }
