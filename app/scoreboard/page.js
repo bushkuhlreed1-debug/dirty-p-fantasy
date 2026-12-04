@@ -26,24 +26,9 @@ export default async function WeeklyPayoutWinners() {
         <Link href="/">Back to Home →</Link>
       </section>
       <section className="owners-section">
-        <p className="dp-all-stars-note">{prize} goes to the highest scorer each completed regular-season week. Mark each prize paid after checking your payment history. Payment status is saved in this browser.</p>
+        <p className="dp-all-stars-note">{prize} goes to the highest scorer each completed regular-season week. Mark payouts paid or unpaid, then tap Save Changes. Payment status is saved in this browser.</p>
         {awards.length ? (
-          <div className="weekly-payout-scroll">
-          <table className="dp-all-stars-table" aria-label="Weekly payout winners">
-            <thead><tr><th scope="col">Week</th><th scope="col">Owner</th><th scope="col">Points</th><th scope="col">Prize</th><th scope="col">Status</th></tr></thead>
-            <tbody>{awards.map(award => (
-              <tr key={award.week}>
-                <th scope="row">{award.week}</th>
-                <td>{winnerNames(award)}</td>
-                <td>{award.points.toFixed(2)}</td>
-                <td>{award.winnerIds.length === 1 ? prize : "Tie pending"}</td>
-                <td>{award.winnerIds.length === 1 ? (
-                  <PayoutStatus season={award.year} week={award.week} ownerId={award.winnerIds[0]} />
-                ) : "Pending"}</td>
-              </tr>
-            ))}</tbody>
-          </table>
-          </div>
+          <PayoutStatus awards={awards.map(award=>({...award,winnerName:winnerNames(award)}))} prize={prize} />
         ) : <p>No completed weekly awards yet.</p>}
       </section>
     </main>
