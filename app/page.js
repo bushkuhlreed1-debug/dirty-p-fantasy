@@ -15,6 +15,7 @@ import MatchupLineupSwitcher from "./components/MatchupLineupSwitcher";
 import { buildRecordWatches, buildPlayoffPulse } from "../lib/liveFeatures";
 import { getGibbsRecordWatch } from "../lib/playerRecordWatch";
 import { regularSeasonFinished } from "../lib/regularSeasonFinished";
+import { getCompletedSeasonChampion } from "../lib/completedSeasonChampion";
 import { buildWeekHistory } from "../lib/weekHistory";
 
 export const dynamic = "force-dynamic";
@@ -1949,6 +1950,7 @@ export default async function Home() {
     availableWeeks[availableWeeks.length - 1] || 0;
   const isRegularSeason = regularSeasonEnd > 0 && week <= regularSeasonEnd;
   const showPlayoffRace = isRegularSeason && !regularSeasonFinished(league);
+  const completedChampion = getCompletedSeasonChampion(league);
   const postseasonGames = currentSeasonMatchups.filter(game =>
     n(game.matchup_period) > regularSeasonEnd &&
     (game.is_playoff || game.is_consolation)
@@ -2554,6 +2556,18 @@ export default async function Home() {
       </header>
 
 
+      {completedChampion && (
+        <section className="dp-season-champion" aria-label={completedChampion.season + " champion"}>
+          <span className="dp-season-champion-trophy" aria-hidden="true">🏆</span>
+          <p className="eyebrow">{completedChampion.season} DIRTY P CHAMPION</p>
+          <h2>{completedChampion.name}</h2>
+          {completedChampion.teamName && <p>{completedChampion.teamName}</p>}
+          {completedChampion.runnerUp && completedChampion.winnerScore != null && completedChampion.runnerUpScore != null && <p>Defeated {completedChampion.runnerUp} · {points(completedChampion.winnerScore)} – {points(completedChampion.runnerUpScore)}</p>}
+          <Link href={`/owners/${completedChampion.ownerId}`}>View champion profile →</Link>
+          <Link href="/champions">Championship history →</Link>
+        </section>
+      )}
+
       {showPlayoffRace && <WeeklyImpact impact={weeklyImpact} />}
 
       {/* ==========================================
@@ -2941,7 +2955,7 @@ export default async function Home() {
           LIVE SCOREBOARD
       ========================================== */}
 
-      {!isRegularSeason && (
+      {!isRegularSeason && !completedChampion && (
         <>
           {[
             ...(championshipSpotlight.length ? [{ category: "postseason-spotlight", title: "Championship & Last Place", games: championshipSpotlight }] : []),
@@ -3102,40 +3116,10 @@ export default async function Home() {
       ========================================== */}
 
       {featuredMoment && (
-        <HomeCategory category="league-history" className="section-block dp-history-week-section">
-          <summary className="section-heading dp-home-category-toggle">
-            <div>
-              <p className="eyebrow">FROM THE ARCHIVE</p>
-              <h2>This Week in Dirty P History</h2>
-            </div>
-          </summary>
-          <details className="dp-history-week-feature">
-            <summary>
-              <span className="dp-history-week-date">
-                WEEK {displayWeek} · {featuredMoment.year} THROWBACK
-              </span>
-              <span className="dp-history-week-headline">
-                {featuredMoment.title}
-              </span>
-              <span className="dp-history-week-bottom">
-                <span>{featuredMoment.label}</span>
-                <span>See the story <span aria-hidden="true">⌄</span></span>
-              </span>
-            </summary>
-            <div className="dp-history-week-details">
-              <p>{featuredMoment.detail}</p>
-              {weekMoments.filter(moment=>moment.key!==featuredMoment.key).map(moment=>(
-                <div className="dp-history-week-extra" key={moment.key+"-"+moment.label}>
-                  <small>{moment.label} · {moment.year}</small>
-                  <strong>{moment.title}</strong>
-                  <p>{moment.detail}</p>
-                </div>
-              ))}
-              <small>Historical scores from completed regular-season matchups in the Dirty P archive.</small>
-            </div>
-          </details>
-          <Link className="dp-home-category-action" href="/records">Explore records →</Link>
-        </HomeCategory>
+        <Link href="/records#this-week-in-history" className="dp-history-compact-link">
+          <span><strong>This Week in Dirty P History</strong><small>{featuredMoment.year} · {featuredMoment.label}</small></span>
+          <span aria-hidden="true">→</span>
+        </Link>
       )}
 
       {/* ==========================================
@@ -3163,6 +3147,14 @@ export default async function Home() {
       ========================================== */}
 
       <style>{`
+        .dp-history-compact-link { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 15px; border:1px solid var(--dp-line); border-radius:12px; color:var(--dp-ink); background:var(--dp-soft); text-decoration:none; margin:18px 0; }
+        .dp-history-compact-link strong,.dp-history-compact-link small { display:block; }
+        .dp-history-compact-link small { color:var(--dp-muted); font-size:11px; margin-top:3px; }
+        .dp-season-champion { text-align:center; padding:30px 16px; margin:18px 0 24px; border:2px solid #a77b29; border-radius:18px; background:var(--dp-soft); box-shadow:0 6px 22px rgba(167,123,41,.15); }
+        .dp-season-champion-trophy { display:block; font-size:42px; }
+        .dp-season-champion h2 { margin:8px 0; font-size:clamp(28px,5vw,46px); color:var(--dp-ink); }
+        .dp-season-champion p { margin:6px 0; color:var(--dp-muted); }
+        .dp-season-champion a { display:inline-block; margin:12px 8px 0; font-size:13px; font-weight:750; color:var(--dp-ink); }
         .dp-postseason-priority { padding: 16px; border: 2px solid #a77b29; border-radius: 18px; background: var(--dp-soft); }
         .dp-postseason-priority .section-heading h2 { font-size: clamp(22px, 3vw, 30px); }
         .dp-matchup-grid .dp-matchup-card.dp-postseason-highlight { border: 2px solid #a77b29; box-shadow: 0 5px 18px rgba(167,123,41,.18); }
