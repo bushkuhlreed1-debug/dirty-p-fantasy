@@ -221,7 +221,7 @@ export default async function OwnersPage() {
   }
 
   const {
-    currentSeason = 2026,
+    currentSeason,
     owners = [],
     currentTeams = [],
     seasonResults = [],
