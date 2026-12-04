@@ -2529,8 +2529,9 @@ export default async function Home() {
         <div className="dp-league-heading">
           <p className="eyebrow">PEARLAND, TEXAS · EST. 2014</p>
           <h1>Dirty P Fantasy Football</h1>
-          <details className="dp-embedded-origin" style={{ marginTop: 8 }}>
-            <summary style={{ cursor: "pointer", fontSize: 12, fontWeight: 700, color: "var(--dp-muted)", width: "fit-content" }}>How Dirty P Started</summary>
+          <div className="dp-header-history-links">
+          <details className="dp-embedded-origin">
+            <summary>League Origins</summary>
         <div className="dp-home-origin-copy" style={{ fontSize: 13, lineHeight: 1.6, maxWidth: 620, textAlign: "left" }}>
           <p>
             Dirty P started with a group of friends who grew up together in
@@ -2548,7 +2549,8 @@ export default async function Home() {
           </p>
         </div>
           </details>
-          {featuredMoment && <Link href="/records#this-week-in-history" className="dp-history-header-link">This Week in Dirty P History →</Link>}
+          {featuredMoment && <><span className="dp-header-history-separator" aria-hidden="true">·</span><Link href="/records#this-week-in-history" className="dp-history-header-link">This Week in History</Link></>}
+          </div>
         </div>
         <div className="owners-count">
           <strong>{week}</strong>
@@ -3143,7 +3145,12 @@ export default async function Home() {
       ========================================== */}
 
       <style>{`
-        .dp-history-header-link { display:inline-block; margin-top:6px; font-size:12px; font-weight:700; color:inherit; text-decoration:underline; text-underline-offset:3px; }
+        .dp-header-history-links { display:flex; flex-wrap:wrap; align-items:flex-start; gap:4px 8px; margin-top:8px; font-size:12px; line-height:1.5; color:inherit; }
+        .dp-header-history-links .dp-embedded-origin { margin:0; padding:0; }
+        .dp-header-history-links .dp-embedded-origin[open] { flex-basis:100%; }
+        .dp-header-history-links .dp-embedded-origin summary, .dp-history-header-link { display:inline-block; cursor:pointer; font-size:12px; font-weight:600; color:inherit; text-decoration:underline; text-underline-offset:3px; list-style:none; }
+        .dp-header-history-links .dp-embedded-origin summary::-webkit-details-marker { display:none; }
+        .dp-header-history-links .dp-embedded-origin[open] ~ .dp-header-history-separator { display:none; }
         .dp-season-champion { text-align:center; padding:30px 16px; margin:18px 0 24px; border:2px solid #a77b29; border-radius:18px; background:var(--dp-soft); box-shadow:0 6px 22px rgba(167,123,41,.15); }
         .dp-season-champion-trophy { display:block; font-size:42px; }
         .dp-season-champion h2 { margin:8px 0; font-size:clamp(28px,5vw,46px); color:var(--dp-ink); }
