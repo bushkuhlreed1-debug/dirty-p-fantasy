@@ -6,6 +6,7 @@ import { getSeasonAllStars } from "../../lib/seasonAllStars";
 import SeasonAllStars from "./SeasonAllStars";
 import WeeklyHighScores from "./WeeklyHighScores";
 import { buildWeeklyHighScores } from "../../lib/weeklyHighScores";
+import { buildWeekHistory } from "../../lib/weekHistory";
 
 export const dynamic = "force-dynamic";
 
@@ -526,6 +527,11 @@ export default async function RecordsPage() {
     matchups = [],
     completedCurrentMatchups = [],
   } = leagueData;
+  const historyWeek = Math.min(Number(leagueData.currentWeek) || 1, (Number(leagueData.regularSeasonMatchupCount) || 14) + 2);
+  const weekMoments = buildWeekHistory({games:leagueData.historicalMatchups || [], owners, week:historyWeek, currentSeason});
+  const chicagoDay = Number(new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",day:"numeric"}).format(new Date()));
+  const featuredMoment = weekMoments.length ? weekMoments[chicagoDay % weekMoments.length] : null;
+
 
   // ====================================================
   // OWNER LOOKUP
@@ -1260,6 +1266,21 @@ export default async function RecordsPage() {
             : `${firstSeason}–${latestSeason}`}
         </span>
       </nav>
+
+      {featuredMoment && (
+        <section className="owners-section" id="this-week-in-history" style={{scrollMarginTop:16}}>
+          <div className="section-heading"><div><p className="eyebrow">FROM THE ARCHIVE</p><h2>This Week in Dirty P History</h2></div><span>Week {historyWeek}</span></div>
+          <article className="owner-card" style={{padding:16}}>
+            <p className="eyebrow">{featuredMoment.year} · {featuredMoment.label}</p>
+            <h3 style={{margin:"8px 0"}}>{featuredMoment.title}</h3>
+            <p>{featuredMoment.detail}</p>
+            {weekMoments.filter(m=>m.key!==featuredMoment.key).length > 0 && <details style={{marginTop:12}}>
+              <summary style={{cursor:"pointer",fontWeight:700}}>More moments from Week {historyWeek}</summary>
+              {weekMoments.filter(m=>m.key!==featuredMoment.key).map(m=><div key={m.key} style={{paddingTop:12,marginTop:12,borderTop:"1px solid var(--dp-line)"}}><small>{m.year} · {m.label}</small><h4 style={{margin:"4px 0"}}>{m.title}</h4><p>{m.detail}</p></div>)}
+            </details>}
+          </article>
+        </section>
+      )}
 
       {/* WEEKLY RECORDS */}
 
