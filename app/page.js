@@ -3148,7 +3148,7 @@ export default async function Home() {
         .dp-header-history-links { display:flex; flex-wrap:wrap; align-items:flex-start; gap:4px 8px; margin-top:8px; font-size:12px; line-height:1.5; color:inherit; }
         .dp-header-history-links .dp-embedded-origin { margin:0; padding:0; }
         .dp-header-history-links .dp-embedded-origin[open] { flex-basis:100%; }
-        .dp-header-history-links .dp-embedded-origin summary, .dp-history-header-link { display:inline-block; cursor:pointer; font-size:12px; font-weight:600; color:inherit; text-decoration:underline; text-underline-offset:3px; list-style:none; }
+        .dp-home-hero .dp-header-history-links .dp-embedded-origin > summary, .dp-home-hero .dp-header-history-links > a.dp-history-header-link, .dp-home-hero .dp-header-history-links > a.dp-history-header-link:visited, .dp-home-hero .dp-header-history-links > a.dp-history-header-link:hover { display:inline-block; cursor:pointer; font-family:inherit !important; font-size:12px !important; font-weight:600 !important; font-style:normal !important; line-height:18px !important; letter-spacing:normal !important; text-transform:none !important; color:#eef5e6 !important; text-decoration:underline; text-underline-offset:3px; list-style:none; padding:0; margin:0; }
         .dp-header-history-links .dp-embedded-origin summary::-webkit-details-marker { display:none; }
         .dp-header-history-links .dp-embedded-origin[open] ~ .dp-header-history-separator { display:none; }
         .dp-season-champion { text-align:center; padding:30px 16px; margin:18px 0 24px; border:2px solid #a77b29; border-radius:18px; background:var(--dp-soft); box-shadow:0 6px 22px rgba(167,123,41,.15); }
