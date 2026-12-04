@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getLeagueData } from "../lib/leagueData";
 import { buildDiscoveryFacts, buildFranchiseStock } from "../lib/discoveryResearch";
 import { careerMilestones } from "../lib/careerMilestones";
+import { buildAroundLeagueStory } from "../lib/aroundLeagueStory";
 import { getCompletedSeasonChampion } from "../lib/completedSeasonChampion";
 import DidYouKnow from "./components/DidYouKnow";
 import HomeCategory from "./components/HomeCategory";
@@ -23,6 +24,7 @@ export default async function Home() {
   const scheduled=(league.currentSeasonMatchups||[]).filter(g=>Number(g.matchup_period)===week);
   const facts=buildDiscoveryFacts(league),stocks=buildFranchiseStock(league);
   const champion=getCompletedSeasonChampion(league);
+  const leagueStory=buildAroundLeagueStory(league);
   const phase=champion?"Season complete":week>Number(league.regularSeasonMatchupCount||Infinity)?"Postseason":"Regular season";
   const milestones=[...careerMilestones(league).values()].filter(s=>teams.some(t=>Number(t.owner_id)===s.ownerId)).map(s=>({...s,target:(Math.floor(s.wins/25)+1)*25})).map(s=>({...s,distance:s.target-s.wins})).sort((a,b)=>a.distance-b.distance).slice(0,3);
   return <main className="page-shell">
@@ -34,6 +36,7 @@ export default async function Home() {
       {champion&&<p><strong>Season champion.</strong> {champion.name} won the {year} Dirty P championship.</p>}
       {top&&<p><strong>Best current record.</strong> {top.owner_name} sits at {rec(top)} ({(rate(top)*100).toFixed(1)}%).</p>}
       {scoring&&Number(scoring.points_for)>0&&<p><strong>Scoring leader.</strong> {scoring.owner_name} has {Number(scoring.points_for).toFixed(2)} points for this season.</p>}
+      {leagueStory&&<p><strong>{leagueStory.label}.</strong> {leagueStory.body}</p>}
       {!top&&<p>Current standings are unavailable.</p>}<Link href="/season">Follow the competition →</Link>
     </article></HomeCategory>
 
