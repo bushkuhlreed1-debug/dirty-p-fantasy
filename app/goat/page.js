@@ -610,6 +610,7 @@ function ScoringCard() {
           display: grid;
           grid-template-columns:
             repeat(4, minmax(0, 1fr));
+          grid-auto-rows: 1fr;
           gap: 10px;
           padding: 20px;
         }
@@ -619,6 +620,7 @@ function ScoringCard() {
           flex-direction: column;
           align-items: center;
           justify-content: center;
+          min-width: 0;
           min-height: 115px;
           padding: 18px 10px;
           background: var(--dp-raised);
@@ -664,9 +666,6 @@ function ScoringCard() {
               repeat(2, minmax(0, 1fr));
           }
 
-          .goat-formula-item:last-child {
-            grid-column: 1 / -1;
-          }
         }
 
         @media (max-width: 450px) {
