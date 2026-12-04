@@ -31,9 +31,9 @@ function research(data,stocks,q,context){
  const response=(title,body,columns=[],rows=[])=>({title,body,columns,rows,ctx});
  const selected=summarize(data,lo,hi,ids);
  if(!selected.length)return response("No matching season data","Try an owner or year with archived results.");
- if(/stock|momentum|rising|falling/.test(raw)){
-  const rows=stocks.filter(s=>ids.length?ids.includes(s.id):s.active).sort((a,b)=>b.value-a.value);
-  return response("Franchise stock market","Current index (0–100) and change versus previous played season. This is a momentum index, not GOAT points.",["Owner","Stock","Change"],rows.map(s=>[s.name,s.value.toFixed(1),s.change==null?"—":signed(s.change)]));
+ if(/stock|momentum|franchise trends?|\brising\b|\bfalling\b|\bsurging\b/.test(raw)){
+  const rows=stocks.filter(s=>ids.length?ids.includes(s.id):s.active).filter(s=>/rising|surging/.test(raw)?s.direction>0:/falling/.test(raw)?s.direction<0:true);
+  return response("Franchise trends","Recent win rate compared with up to three preceding played seasons. Scoring and playoff history provide context, not a numerical stock rating.",["Owner","Trend","Why"],rows.map(s=>[s.name,s.status,s.reason]));
  }
  if(/\b(head.to.head|against|rivalry|versus|vs)\b/.test(raw)&&ids.length===2){
   const [a,b]=ids, games=data.games.filter(g=>g.year>=lo&&g.year<=hi&&((g.home===a&&g.away===b)||(g.home===b&&g.away===a)));
@@ -127,6 +127,8 @@ function promptPool(data,stocks){
  add("drought","Who has the longest active championship appearance drought?");
  add("drought","Who has the longest active championship title drought?");
  add("conversion","Which owner has the best playoff conversion rate?");
+ add("stock","Which franchises are rising?");
+ add("stock","Which franchises are falling?");
  for(const y of years){
   if(y>completeYear)continue;
   const teams=seasons.filter(r=>r.year===y);
@@ -155,7 +157,7 @@ function promptPool(data,stocks){
   if(data.games.some(g=>g.home===owner.id||g.away===owner.id))add("luck","How much schedule luck has "+owner.name+" had?");
   if(rows.some(r=>r.playoffs||r.finals||r.title))add("conversion","What is "+owner.name+"'s career playoff conversion rate?");
   if(rows.length>=2)add("drought","What is "+owner.name+"'s championship appearance drought?");
-  if(stocks.some(s=>s.id===owner.id))add("stock","What is "+owner.name+"'s franchise stock rating?");
+  if(stocks.some(s=>s.id===owner.id))add("stock","What is "+owner.name+"'s current franchise trend?");
  }
  const pairs=new Map();
  for(const g of data.games){
