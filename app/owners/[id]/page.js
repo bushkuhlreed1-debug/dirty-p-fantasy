@@ -1,4 +1,5 @@
 import Link from "next/link";
+import HomeCategory from "../../components/HomeCategory";
 import { supabase } from "../../../lib/supabase";
 import { getSeasonAllStars } from "../../../lib/seasonAllStars";
 import { getOwnerPlayerRecord } from "../../../lib/ownerPlayerRecord";
@@ -309,7 +310,7 @@ function ExpandableSection({
   children,
 }) {
   return (
-    <details className="dp-profile-details">
+    <HomeCategory category={title.toLowerCase().replace(/[^a-z0-9]+/g,"-")} preferenceScope="owner-profile" className="dp-profile-details">
       <summary className="dp-profile-summary">
         <div>
           <strong>{title}</strong>
@@ -341,7 +342,7 @@ function ExpandableSection({
       <div className="dp-profile-content">
         {children}
       </div>
-    </details>
+    </HomeCategory>
   );
 }
 
