@@ -364,14 +364,14 @@ function buildLiveStandings(standings, schedule, week, liveScores, nflGames, cou
   const byId=new Map(rows.map(t=>[t.ownerId,t]));
   const head=new Map();
   const div=new Map(rows.map(t=>[t.ownerId,{w:0,g:0}]));
-  function result(h,a,win){
+  function result(h,a,win,headMap=head,divisionMap=div){
     const key=[h.ownerId,a.ownerId].sort((x,y)=>x-y).join(":");
-    const entry=head.get(key)||{games:0,wins:new Map()};
+    const entry=headMap.get(key)||{games:0,wins:new Map()};
     entry.games++;
     for(const t of [h,a])entry.wins.set(t.ownerId,(entry.wins.get(t.ownerId)||0)+(win===null?.5:Number(win===t.ownerId)));
-    head.set(key,entry);
+    headMap.set(key,entry);
     if(h.divisionId!=null&&h.divisionId!==""&&String(h.divisionId)===String(a.divisionId)){
-      for(const t of [h,a]){const d=div.get(t.ownerId);d.g++;d.w+=win===null?.5:Number(win===t.ownerId);}
+      for(const t of [h,a]){const d=divisionMap.get(t.ownerId);d.g++;d.w+=win===null?.5:Number(win===t.ownerId);}
     }
   }
   const games=[...new Map(schedule.filter(g=>!g.is_playoff&&!g.is_consolation&&Number(g.matchup_period)<=Number(week))
@@ -391,7 +391,9 @@ function buildLiveStandings(standings, schedule, week, liveScores, nflGames, cou
   }
   if(!rows.every(t=>t.officialWins===t.wins&&t.officialLosses===t.losses&&t.officialTies===t.ties))return null;
   if(!pending.length)return null;
-  for(const t of rows){t.projectedPF=t.pf;t.projectedPA=t.pa;}
+  const liveHead=new Map([...head].map(([key,v])=>[key,{games:v.games,wins:new Map(v.wins)}]));
+  const liveDiv=new Map([...div].map(([key,v])=>[key,{...v}]));
+  for(const t of rows){t.projectedPF=t.pf;t.projectedPA=t.pa;t.liveWins=t.wins;t.liveLosses=t.losses;t.liveTies=t.ties;}
   let projectionAvailable=true;
   const active=new Set();
   function score(t){
@@ -407,6 +409,9 @@ function buildLiveStandings(standings, schedule, week, liveScores, nflGames, cou
     const hs=score(h),as=score(a);
     if(hs.actual===null||as.actual===null)return null;
     h.pf+=hs.actual;h.pa+=as.actual;a.pf+=as.actual;a.pa+=hs.actual;
+    const liveWinner=hs.actual>as.actual?h.ownerId:as.actual>hs.actual?a.ownerId:null;
+    for(const t of [h,a]){if(liveWinner===null)t.liveTies++;else if(liveWinner===t.ownerId)t.liveWins++;else t.liveLosses++;}
+    result(h,a,liveWinner,liveHead,liveDiv);
     if(hs.projection===null||as.projection===null){projectionAvailable=false;continue;}
     h.projectedPF+=hs.projection;h.projectedPA+=as.projection;a.projectedPF+=as.projection;a.projectedPA+=hs.projection;
     const win=hs.projection>as.projection?h.ownerId:as.projection>hs.projection?a.ownerId:null;
@@ -415,17 +420,22 @@ function buildLiveStandings(standings, schedule, week, liveScores, nflGames, cou
   }
   const rate=t=>(t.projectedWins+t.projectedTies/2)/Math.max(1,t.projectedWins+t.projectedLosses+t.projectedTies);
   const seeding=String(rule||"").toUpperCase();
-  function rank(pool){
-    const list=[...pool].sort((a,b)=>rate(b)-rate(a));
+  function rank(pool,actual=false){
+    const rateFor=actual?t=>(t.liveWins+t.liveTies/2)/Math.max(1,t.liveWins+t.liveLosses+t.liveTies):rate;
+    const headFor=actual?liveHead:head;
+    const divFor=actual?liveDiv:div;
+    const list=[...pool].sort((a,b)=>rateFor(b)-rateFor(a));
     const out=[];
     for(let i=0;i<list.length;){
-      let j=i+1;while(j<list.length&&Math.abs(rate(list[j])-rate(list[i]))<1e-10)j++;
+      let j=i+1;while(j<list.length&&Math.abs(rateFor(list[j])-rateFor(list[i]))<1e-10)j++;
       const tied=list.slice(i,j);
-      const mini=tied.map(a=>tied.reduce((acc,b)=>{const x=head.get([a.ownerId,b.ownerId].sort((x,y)=>x-y).join(":"));return {g:acc.g+(x?.games||0),w:acc.w+(x?.wins.get(a.ownerId)||0)};},{g:0,w:0}));
+      const mini=tied.map(a=>tied.reduce((acc,b)=>{const x=headFor.get([a.ownerId,b.ownerId].sort((x,y)=>x-y).join(":"));return {g:acc.g+(x?.games||0),w:acc.w+(x?.wins.get(a.ownerId)||0)};},{g:0,w:0}));
       const h2h=/H2H|HEAD.TO.HEAD/.test(seeding)&&mini[0].g>0&&mini.every(x=>x.g===mini[0].g);
       const hw=new Map(tied.map((t,k)=>[t.ownerId,mini[k].w]));
-      const dr=t=>{const d=div.get(t.ownerId);return d.g?d.w/d.g:0;};
-      tied.sort((a,b)=>(h2h?hw.get(b.ownerId)-hw.get(a.ownerId):0)||(/INTRA|DIVISION/.test(seeding)?dr(b)-dr(a):0)||(/POINTS_AGAINST|AGAINST/.test(seeding)?b.projectedPA-a.projectedPA:b.projectedPF-a.projectedPF)||a.ownerId-b.ownerId);
+      const dr=t=>{const d=divFor.get(t.ownerId);return d.g?d.w/d.g:0;};
+      const compare=(a,b)=>(h2h?hw.get(b.ownerId)-hw.get(a.ownerId):0)||(/INTRA|DIVISION/.test(seeding)?dr(b)-dr(a):0)||(/POINTS_AGAINST|AGAINST/.test(seeding)?(actual?b.pa-a.pa:b.projectedPA-a.projectedPA):(actual?b.pf-a.pf:b.projectedPF-a.projectedPF));
+      tied.sort((a,b)=>compare(a,b)||a.ownerId-b.ownerId);
+      if(actual&&i===0&&tied.length>1&&Math.abs(compare(tied[0],tied[1]))<0.005)return [];
       out.push(...tied);i=j;
     }
     return out;
@@ -439,7 +449,9 @@ function buildLiveStandings(standings, schedule, week, liveScores, nflGames, cou
   const cutoff=projectionAvailable?projected[count-1]:null;
   const rivals=cutoff?projected.filter((t,i)=>i>=Math.max(0,leaders.length)&&t.ownerId!==cutoff.ownerId&&Math.abs(rate(t)-rate(cutoff))<1e-10):[];
   const comparisons=rivals.map(t=>({a:cutoff.ownerName,b:t.ownerName,gap:Math.round((cutoff.pf-t.pf)*100)/100,projectedGap:Math.round((cutoff.projectedPF-t.projectedPF)*100)/100}));
-  return {byId,projectionAvailable,comparisons};
+  const liveDivisionLeaders=new Map();
+  if(groups.size===2&&[...groups.values()].flat().length===rows.length)for(const [id,group] of groups){const leader=rank(group,true)[0];if(leader)liveDivisionLeaders.set(id,leader.ownerId);}
+  return {byId,projectionAvailable,comparisons,liveDivisionLeaders};
 }
 
 function buildStandings(teams, results, owners) {
@@ -2908,7 +2920,7 @@ export default async function Home() {
             <div className="dp-points-race-table"><table>
               <thead><tr><th>Owner</th><th>Record</th><th>Best finish</th><th>{liveStandings?"Live PF":"PF"}</th></tr></thead>
               <tbody>{race.contenders.map(t=>(
-                <tr key={t.ownerId}><td><b>{first(t.ownerName)}</b><small>{statusMap.get(t.ownerId)==="Division Leader"?"Current leader":"Still in contention"}</small><small>{t.games.map(g=>"W"+g.week+" vs "+g.opponent).join(" · ")}</small></td><td>{record(t)}</td><td>{t.best}</td><td><strong>{points(t.racePoints)}</strong><small>{t.gap===0?"Level with leader":t.gap>0?points(t.gap)+" behind leader":points(-t.gap)+" ahead of leader"}</small></td></tr>
+                <tr key={t.ownerId} className={liveStandings?.liveDivisionLeaders?.get(String(race.id))===t.ownerId?"dp-live-division-winner":undefined}><td><b>{first(t.ownerName)}</b><small>{liveStandings?.liveDivisionLeaders?.get(String(race.id))===t.ownerId?"Live division winner":statusMap.get(t.ownerId)==="Division Leader"?"Official leader":"Still in contention"}</small><small>{t.games.map(g=>"W"+g.week+" vs "+g.opponent).join(" · ")}</small></td><td>{record(t)}</td><td>{t.best}</td><td><strong>{points(t.racePoints)}</strong><small>{t.gap===0?"Level with leader":t.gap>0?points(t.gap)+" behind leader":points(-t.gap)+" ahead of leader"}</small></td></tr>
               ))}</tbody>
             </table></div>
             {race.showdown && <div className="dp-division-scenario">
@@ -3331,6 +3343,10 @@ export default async function Home() {
         .dp-points-race-table th { font-size:10px; color:var(--dp-muted); white-space:nowrap; }
         .dp-points-race-table td:last-child, .dp-points-race-table th:last-child { text-align:right; white-space:nowrap; }
         .dp-points-race-table td small { display:block; color:var(--dp-muted); margin-top:3px; font-size:10px; }
+        .dp-points-race-table tr.dp-live-division-winner td { background:rgba(42,166,88,.13); border-top:1px solid #329a59; border-bottom:1px solid #329a59; }
+        .dp-points-race-table tr.dp-live-division-winner td:first-child { border-left:3px solid #329a59; }
+        .dp-points-race-table tr.dp-live-division-winner td:last-child { border-right:1px solid #329a59; }
+        .dp-points-race-table tr.dp-live-division-winner td:first-child small:first-of-type { color:var(--dp-green); font-weight:800; }
         .dp-points-race-table td small.dp-race-clinched { color:var(--dp-green); font-weight:800; }
         .dp-points-race-table tr:last-child td { border-bottom:0; }
         .dp-live-standing-sub { display:block; margin-top:4px; font-size:10px; color:var(--dp-muted); white-space:nowrap; }
