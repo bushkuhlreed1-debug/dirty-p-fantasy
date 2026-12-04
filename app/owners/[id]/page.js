@@ -1038,7 +1038,7 @@ export default async function OwnerProfile({ params }) {
         <p className="dp-legacy-team">{liveTeamName || "Dirty P Franchise"}</p>
         <div className="dp-legacy-hero-stats">
           <div><span>CHAMPIONSHIPS</span><strong className={championships?"dp-legacy-gold":""}>{championships>0?"🏆 ":""}{championships}</strong></div>
-          <Link href="/goat"><span>ALL-TIME GOAT RANK</span><strong>{goatStanding?"#"+goatStanding.rank:"—"}</strong>{goatStanding && <small>{goatStanding.score} GOAT points →</small>}</Link>
+          <Link href="/goat"><span>ALL-TIME GOAT RANK</span><strong>{goatStanding?"#"+goatStanding.rank:"—"}</strong>{goatStanding && <small>View GOAT rankings →</small>}</Link>
         </div>
         {titleYears.length>0 && <div className="dp-legacy-title-years" aria-label="Championship years">{titleYears.map(year=><span key={year}>{year} CHAMPION</span>)}</div>}
       </section>
