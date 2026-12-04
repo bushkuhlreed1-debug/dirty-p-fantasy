@@ -59,10 +59,23 @@ function research(data,stocks,q,context){
    return {...o,actual,expected,d:actual-expected,count};}).filter(o=>o.count>0).sort((a,b)=>a.d-b.d);
   return response("Schedule luck · "+range,"Expected wins compare each completed weekly score against all recorded opponents that week; negative values indicate fewer actual wins than all-play expectation. Not a causal measure.",["Owner","Actual","Expected","Difference"],perOwner.map(r=>[r.name,r.actual.toFixed(1),r.expected.toFixed(1),signed(r.d)]));
  }
- if(/drought|last championship|last title|last playoff/.test(raw)){
-  const field=/playoff/.test(raw)?"playoffs":/final|appearance/.test(raw)?"finals":"title";
-  const rows=selected.map(o=>{const yrs=data.rows.filter(r=>r.ownerId===o.id&&r.year>=lo&&r.year<=hi&&r[field]).map(r=>r.year);const last=yrs.length?Math.max(...yrs):null;return {name:o.name,last,years:last===null?null:hi-last};}).sort((a,b)=>(b.years??-1)-(a.years??-1));
-  return response("Postseason droughts · "+range,"Years since the most recent "+field+" result in the selected period; never means no recorded result in this range.",["Owner","Most recent","Years"],rows.map(r=>[r.name,r.last??"Never",r.years??"—"]));
+ if(/drought|last championship|last title|last playoff|last final/.test(raw)){
+  const field=/final|championship appearance|title game appearance/.test(raw)?"finals":/playoff|postseason/.test(raw)?"playoffs":"title";
+  const label={playoffs:"playoff appearance",finals:"championship appearance",title:"championship title"}[field];
+  const active=new Set(stocks.filter(s=>s.active).map(s=>s.id));
+  const includeFormer=/former|inactive|retired|all owners|including everyone/.test(raw);
+  const seasonComplete=data.rows.some(r=>r.year===data.year&&r.title);
+  const achieved=r=>field==="playoffs"?(r.playoffs||r.finals||r.title):field==="finals"?(r.finals||r.title):r.title;
+  const played=r=>r.wins+r.losses+r.ties>0;
+  const pool=selected.filter(o=>ids.length||includeFormer||(hi===data.year?active.has(o.id):data.rows.some(r=>r.ownerId===o.id&&r.year===hi&&played(r))));
+  const rows=pool.map(o=>{
+    const history=data.rows.filter(r=>r.ownerId===o.id&&r.year<=hi&&played(r)).sort((a,b)=>a.year-b.year);
+    const isActive=hi===data.year?active.has(o.id):history.at(-1)?.year===hi;
+    const last=history.filter(achieved).at(-1)?.year??null;
+    const seasons=new Set(history.filter(r=>r.year>=lo&&(last===null||r.year>last)&&(r.year<data.year||seasonComplete)).map(r=>r.year)).size;
+    return {name:o.name,last,seasons,status:isActive?"Active at cutoff":"Former / ended"};
+  }).sort((a,b)=>b.seasons-a.seasons||a.name.localeCompare(b.name));
+  return response(label.charAt(0).toUpperCase()+label.slice(1)+" droughts · "+range,"Counts seasons actually played without a "+label+", not calendar years. "+(ids.length||includeFormer?"Former owners' droughts stop at their last played season. ":"Only owners active at the selected cutoff are ranked. ")+"The ongoing season does not add a missed year until the championship is decided; an already recorded achievement resets the drought. Never means no recorded achievement through the cutoff.",["Owner","Last achieved","Missed seasons","Status"],rows.map(r=>[r.name,r.last??"Never",r.seasons,r.status]));
  }
  if(!/best|worst|rank|goat|win|record|champion|title|playoff|final|compare|owner|scor|point|career|era|season|how many|what about/.test(raw)&&!ids.length)return response("Try a supported research question","This first version uses a statistical query engine, not an unrestricted AI model. Try one of the example questions or include an owner, year and metric.");
  const metric=/conversion|pressure|playoff efficiency/.test(raw)?"conversion":/win percentage|win rate|winning percentage|winningest|regular.season/.test(raw)?"rate":/championship|titles/.test(raw)&&!/goat/.test(raw)?"titles":/playoff/.test(raw)&&!/goat/.test(raw)?"playoffs":/scoring|points per game/.test(raw)?"ppg":"goat";
