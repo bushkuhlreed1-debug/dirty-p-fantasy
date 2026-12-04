@@ -4,6 +4,8 @@ import { historicalGoatTimeline, GOAT_POINTS, regularSeasonBonuses, regularSeaso
 import { getCompletedSeasonChampion } from "../../lib/completedSeasonChampion";
 import HomeCategory from "../components/HomeCategory";
 import OwnerComparison from "../owners/OwnerComparison";
+import FranchiseStock from "../components/FranchiseStock";
+import { buildFranchiseStock } from "../../lib/discoveryResearch";
 
 export const dynamic = "force-dynamic";
 
@@ -1395,6 +1397,8 @@ export default async function GoatPage() {
           ))}
         </div>
       </section>
+
+      <FranchiseStock stocks={buildFranchiseStock(leagueData)} />
 
       {/* FOOTER */}
 
