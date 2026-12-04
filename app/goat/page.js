@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getLeagueData } from "../../lib/leagueData";
-import { historicalGoatTimeline, GOAT_POINTS, regularSeasonBonuses, regularSeasonAwardCutoff } from "../../lib/goatTimeline";
+import { historicalGoatTimeline, GOAT_POINTS, regularSeasonBonuses, regularSeasonAwardCutoff, thirdPlaceWinsByOwner } from "../../lib/goatTimeline";
 import { getCompletedSeasonChampion } from "../../lib/completedSeasonChampion";
 import GoatRankingTimeline from "../components/GoatRankingTimeline";
 import HomeCategory from "../components/HomeCategory";
@@ -502,7 +502,8 @@ function GoatOwnerCard({
         </div>
       </div>
 
-      <div className="owner-record" style={{gridTemplateColumns:"repeat(2,minmax(0,1fr))"}}>
+      <div className="owner-record" style={{gridTemplateColumns:"repeat(3,minmax(0,1fr))"}}>
+        <div><span>THIRD-PLACE WINS</span><strong>{owner.thirdPlaceCount}×</strong><small>+{owner.thirdPlacePoints} pts</small></div>
         <div><span>REG. SEASON POINTS LEADER</span><strong>{owner.pointsLeaderYears.length}×</strong><small>{owner.pointsLeaderYears.join(", ") || "—"} · +{owner.pointsLeaderBonus} pts</small></div>
         <div><span>BEST REG. SEASON RECORD</span><strong>{owner.bestRecordYears.length}×</strong><small>{owner.bestRecordYears.join(", ") || "—"} · +{owner.bestRecordBonus} pts</small></div>
       </div>
@@ -552,6 +553,7 @@ function ScoringCard() {
       points: GOAT_POINTS.CHAMPIONSHIP,
       label: "Championship Title",
     },
+    {points:GOAT_POINTS.THIRD_PLACE_WIN,label:"Third-Place Game Win"},
     {points:GOAT_POINTS.REGULAR_POINTS_LEADER,label:"Regular-Season Points Leader"},
     {points:GOAT_POINTS.BEST_REGULAR_RECORD,label:"Best Regular-Season Record"},
   ];
@@ -600,8 +602,7 @@ function ScoringCard() {
       <div className="goat-formula-footer">
         Points are cumulative. Only semifinal and
         championship victories earn playoff-win points.
-        Third-place and consolation victories earn zero
-        GOAT playoff-win points. The two regular-season bonuses are awarded only after the regular season is complete, starting in 2014. Best record uses winning percentage, then points for; exact ties share the full bonus.
+        Third-place victories earn a separate +2 bonus; consolation victories earn zero GOAT points. The two regular-season bonuses are awarded only after the regular season is complete, starting in 2014. Best record uses winning percentage, then points for; exact ties share the full bonus.
       </div>
 
       <style>{`
@@ -851,6 +852,7 @@ export default async function GoatPage() {
 
   const regularSeasonThroughYear = regularSeasonAwardCutoff(leagueData);
   const regularBonuses = regularSeasonBonuses(seasonResults, regularSeasonThroughYear);
+  const thirdPlaceWins = thirdPlaceWinsByOwner(completedGames);
   const rankings = owners.map((owner) => {
     const ownerId = Number(owner.id);
 
@@ -976,12 +978,14 @@ export default async function GoatPage() {
     const bonus = regularBonuses.get(ownerId) || {pointsLeaderYears:[],bestRecordYears:[]};
     const pointsLeaderBonus = bonus.pointsLeaderYears.length * GOAT_POINTS.REGULAR_POINTS_LEADER;
     const bestRecordBonus = bonus.bestRecordYears.length * GOAT_POINTS.BEST_REGULAR_RECORD;
+    const thirdPlaceCount = thirdPlaceWins.get(ownerId) || 0;
+    const thirdPlacePoints = thirdPlaceCount * GOAT_POINTS.THIRD_PLACE_WIN;
     const goatScore =
       regularWinPoints +
       playoffAppearancePoints +
       playoffWinPoints +
       finalsPoints +
-      championshipPoints + pointsLeaderBonus + bestRecordBonus;
+      championshipPoints + pointsLeaderBonus + bestRecordBonus + thirdPlacePoints;
 
     return {
       id: owner.id,
@@ -1017,6 +1021,8 @@ export default async function GoatPage() {
 
       goatScore,
       ...bonus,
+      thirdPlaceCount,
+      thirdPlacePoints,
       pointsLeaderBonus,
       bestRecordBonus,
     };
