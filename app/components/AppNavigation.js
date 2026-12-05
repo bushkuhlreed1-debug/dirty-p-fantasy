@@ -132,6 +132,17 @@ function NavIcon({ name, size = 21 }) {
 export default function AppNavigation() {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
+  useEffect(() => {
+    const close = () => setMoreOpen(false);
+    document.addEventListener("visibilitychange", close);
+    window.addEventListener("pagehide", close);
+    window.addEventListener("pageshow", close);
+    return () => {
+      document.removeEventListener("visibilitychange", close);
+      window.removeEventListener("pagehide", close);
+      window.removeEventListener("pageshow", close);
+    };
+  }, []);
 
   const isActive = (href) =>
     href === "/"

@@ -1,5 +1,6 @@
 import "./globals.css";
 import AppNavigation from "./components/AppNavigation";
+import CollapseOnVisit from "./components/CollapseOnVisit";
 
 export const metadata = {
   title: "Dirty P Fantasy Football",
@@ -28,6 +29,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <body>
+        <CollapseOnVisit />
         <AppNavigation />
         {children}
       </body>
