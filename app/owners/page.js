@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { getLeagueData } from "../../lib/leagueData";
 import HomeCategory from "../components/HomeCategory";
+import CareerRecordComparison from "./CareerRecordComparison";
+import {buildCareerRecordSnapshots} from "../../lib/careerRecordComparison";
 import {foundingOwnerName} from "../../lib/foundingOwners";
 
 export const dynamic = "force-dynamic";
@@ -316,6 +318,7 @@ export default async function OwnersPage() {
       a.name.localeCompare(b.name)
   );
 
+  const comparison=buildCareerRecordSnapshots(seasonResults,owners,currentSeason);
   const active = rows.filter((r) => r.active);
   const former = rows.filter((r) => !r.active);
 
@@ -375,6 +378,11 @@ export default async function OwnersPage() {
       )}
 
 
+
+      <HomeCategory category="career-record-comparison" className="owners-section" id="career-record-comparison">
+        <summary className="section-heading dp-home-category-toggle"><div><p className="eyebrow">CAREER RECORDS OVER TIME</p><h2>Career Record Comparison</h2></div></summary>
+        <CareerRecordComparison owners={rows.map(({id,name,active})=>({id,name,active}))} snapshots={comparison} currentSeason={Number(currentSeason)} />
+      </HomeCategory>
 
       <section className="owners-section">
         <div className="section-heading">
