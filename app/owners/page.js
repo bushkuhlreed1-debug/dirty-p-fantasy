@@ -4,6 +4,7 @@ import HomeCategory from "../components/HomeCategory";
 import CareerRecordComparison from "./CareerRecordComparison";
 import {buildCareerRecordSnapshots} from "../../lib/careerRecordComparison";
 import {foundingOwnerName} from "../../lib/foundingOwners";
+import FounderMark from "../components/FounderMark";
 
 export const dynamic = "force-dynamic";
 
@@ -109,10 +110,11 @@ function postseasonRecords(games, owners) {
 }
 
 function OwnerCard({ owner }) {
+  const founder=Boolean(foundingOwnerName(owner.name));
   return (
-    <HomeCategory category={"owner-"+owner.id} preferenceScope="owners" startCollapsed className="dp-directory-owner">
+    <HomeCategory category={"owner-"+owner.id} preferenceScope="owners" startCollapsed className={"dp-directory-owner"+(founder?" dp-founder-owner":"")}>
       <summary className="dp-directory-row dp-home-category-toggle">
-        <div className="dp-directory-name"><strong style={foundingOwnerName(owner.name)?{color:"#9a6c28"}:undefined} title={foundingOwnerName(owner.name)?"Founding member · 2014":undefined}>{owner.name}</strong><small>{owner.team || (owner.firstYear && owner.lastYear ? owner.firstYear+"–"+owner.lastYear : "Former owner")}</small></div>
+        <div className="dp-directory-name"><strong className={founder?"dp-founder-name":undefined}>{owner.name}</strong>{founder&&<FounderMark compact/>}<small>{owner.team || (owner.firstYear && owner.lastYear ? owner.firstYear+"–"+owner.lastYear : "Former owner")}</small></div>
         <div className="dp-directory-stat"><small>SEASONS</small><b>{owner.seasons}</b></div>
         <div className="dp-directory-stat"><small>REG. RECORD</small><b>{formatRecord(owner.wins,owner.losses,owner.ties)}</b></div>
         <div className="dp-directory-stat dp-directory-title"><small>TITLES</small><b>{owner.titles}</b></div>
@@ -123,7 +125,7 @@ function OwnerCard({ owner }) {
           <span className="owner-status">
             {owner.active ? "ACTIVE OWNER" : "FORMER OWNER"}
           </span>
-          <h3 style={foundingOwnerName(owner.name)?{color:"#9a6c28"}:undefined}>{owner.name}</h3>
+          <h3 className={founder?"dp-founder-name":undefined}>{owner.name}</h3>{founder&&<FounderMark/>}
           {owner.team && (
             <p className="owner-team-name">{owner.team}</p>
           )}
@@ -390,7 +392,7 @@ export default async function OwnersPage() {
             <p className="eyebrow">CURRENT LEAGUE</p>
             <h2>Active Owners</h2>
           </div>
-          <span>{active.length} Owners · <span style={{color:"#9a6c28"}}>Gold = founding member</span></span>
+          <span>{active.length} Owners</span>
         </div>
         <div className="dp-directory-list">
           {active.map((o) => <OwnerCard key={o.id} owner={o} />)}

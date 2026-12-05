@@ -3,6 +3,7 @@ import { careerMilestones } from "../../../lib/careerMilestones";
 import {buildFranchiseEras} from "../../../lib/legacyFeatures";
 import {FranchiseEras} from "../../components/LegacyFeatures";
 import { foundingOwnerName } from "../../../lib/foundingOwners";
+import FounderMark from "../../components/FounderMark";
 import { buildFranchiseStock } from "../../../lib/discoveryResearch";
 import { OwnerStockHistory } from "../../components/FranchiseStock";
 import Link from "next/link";
@@ -1047,9 +1048,10 @@ export default async function OwnerProfile({ params }) {
 
       {/* OWNER HERO */}
 
-      <section className={"owner-profile-hero dp-legacy-hero"+(championships?" dp-legacy-champion":"")}>
+      <section className={"owner-profile-hero dp-legacy-hero"+(championships?" dp-legacy-champion":"")+(foundingOwnerName(owner.name)?" dp-founder-profile":"")}>
         <p className="eyebrow">{currentTeam?"ACTIVE OWNER":"FORMER OWNER"}{firstYear?" · "+(currentTeam?"SINCE "+firstYear:firstYear+"–"+lastYear):""}</p>
-        <h1 style={foundingOwnerName(owner.name)?{color:"#9a6c28"}:undefined}>{owner.name}</h1>
+        <h1 className={foundingOwnerName(owner.name)?"dp-founder-name":undefined}>{owner.name}</h1>
+        {foundingOwnerName(owner.name)&&<div className="dp-founder-profile-honor"><FounderMark/><p>One of the original ten members who established Dirty P in 2014.</p></div>}
         <p className="dp-legacy-team">{liveTeamName || "Dirty P Franchise"}</p>
         <div className="dp-legacy-hero-stats">
           <div><span>CHAMPIONSHIPS</span><strong className={championships?"dp-legacy-gold":""}>{championships>0?"🏆 ":""}{championships}</strong></div>
