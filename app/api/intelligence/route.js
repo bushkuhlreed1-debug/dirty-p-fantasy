@@ -11,7 +11,9 @@ const MODEL="openai/gpt-5.4-mini";
 const rates=new Map();
 const reply=(body,status=200)=>NextResponse.json(body,{status,headers:{"Cache-Control":"no-store"}});
 function allow(key,limit,period){const now=Date.now();if(rates.size>2000){for(const [k,v] of rates)if(v.until<=now)rates.delete(k);if(rates.size>2000)rates.clear();}let v=rates.get(key);if(!v||v.until<=now)v={count:0,until:now+period};v.count++;rates.set(key,v);return v.count<=limit;}
-export async function GET(){return reply({configured:Boolean(process.env.AI_GATEWAY_API_KEY||process.env.VERCEL_OIDC_TOKEN)});}
+// Vercel injects a fresh OIDC credential into each function's request context.
+function gatewayToken(req){return process.env.AI_GATEWAY_API_KEY||req.headers.get("x-vercel-oidc-token")||process.env.VERCEL_OIDC_TOKEN||"";}
+export async function GET(req){return reply({configured:Boolean(gatewayToken(req))});}
 const num=v=>Number(v)||0;
 const round=x=>Math.round(x*100)/100;
 function exactMatchupStats(games,args,ownerNames){
@@ -35,7 +37,7 @@ export async function POST(req){
  if(!allow("ask:"+ip,12,60000))return reply({error:"Too many questions. Try again in a minute."},429);
  const question=typeof body?.question==="string"?body.question.trim().slice(0,3000):"";
  if(!question)return reply({error:"Enter a question."},400);
- const token=process.env.AI_GATEWAY_API_KEY||process.env.VERCEL_OIDC_TOKEN;
+ const token=gatewayToken(req);
  if(!token){console.error("Intelligence: runtime AI Gateway credentials unavailable");return reply({error:"AI Gateway authentication is not configured on this deployment."},503);}
  try{
   const league=await getLeagueData(),data=buildResearchData(league),stocks=buildFranchiseStock(league);
