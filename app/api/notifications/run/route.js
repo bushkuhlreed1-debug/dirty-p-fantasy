@@ -1192,9 +1192,10 @@ async function runNotifications() {
           if(!old || receptions!==num(old.count))await setState(key,{count:receptions});
         }
 
-        // RB rushing and receiving totals are independent 10-yard milestones.
+        // RB rushing/receiving and WR receiving totals are independent 10-yard milestones.
         // Keep a high-water mark so negative plays/stat corrections do not repeat alerts.
-        if (String(starter.position || "").toUpperCase() === "RB") {
+        const yardagePosition = String(starter.position || "").toUpperCase();
+        if (yardagePosition === "RB" || yardagePosition === "WR") {
           const nflEvent = nflEvents.find(event =>
             (event.competitions?.[0]?.competitors || []).some(competitor =>
               Number(competitor.team?.id) === Number(starter.proTeamId)
@@ -1203,13 +1204,14 @@ async function runNotifications() {
           const playerSummary = nflEvent && summaryByEvent.get(String(nflEvent.id));
           const pregame = nflEvent && eventState(nflEvent) === "pre";
           const liveBox = playerSummary && (playerSummary.boxscore?.players || []).length > 0;
-          const key = "custom-rb-yards:"+season+":"+week+":"+ownerId+":"+playerId;
+          const key = "custom-"+yardagePosition.toLowerCase()+"-yards:"+season+":"+week+":"+ownerId+":"+playerId;
           const old = await getState(key);
           const next = {...(old || {})};
-          for (const [kind, category, label] of [
+          const yardageStats = yardagePosition === "RB" ? [
             ["rush", "rush", "RUSHING"],
             ["rec", "receiv", "RECEIVING"]
-          ]) {
+          ] : [["rec", "receiv", "RECEIVING"]];
+          for (const [kind, category, label] of yardageStats) {
             const yards = numberOrNull(getStat(findCategory(box, category), ["YDS", "YARDS"]));
             // Seed zero before kickoff (or before the first recorded carry/catch).
             // An initial mid-game nonzero total is a baseline, not a backlog.
@@ -1220,7 +1222,7 @@ async function runNotifications() {
             if (previous !== null && level > previous) {
               for (let milestone = previous + 1; milestone <= level; milestone++) {
                 pushesSent += await pushToOwner(subscriptions, ownerId, {
-                  category: "rbYardage",
+                  category: yardagePosition === "RB" ? "rbYardage" : "wrYardage",
                   title: "🏈 " + label + " YARDS — " + name,
                   body: name + " reached " + (milestone * 10) + " " + label.toLowerCase() +
                     " yards (" + yards + " total).",

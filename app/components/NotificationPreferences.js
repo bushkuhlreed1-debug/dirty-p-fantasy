@@ -7,6 +7,7 @@ const OPTIONS = [
   {key:"touchdowns",name:"My players' touchdowns",detail:"Touchdowns scored by your selected starters"},
   {key:"receptions",name:"Every reception",detail:"Receiving catches by your selected starters"},
   {key:"rbYardage",name:"RB yardage (every 10 yards)",detail:"Separate rushing and receiving yard milestones for selected running backs"},
+  {key:"wrYardage",name:"WR receiving yards (every 10 yards)",detail:"Receiving yard milestones for selected wide receivers"},
   {key:"bigPlays",name:"Big plays (20+ yards)",detail:"Big rushing or receiving plays by your starters"},
   {key:"milestones",name:"Fantasy point milestones",detail:"When a starter first passes 10, 20 or 30 fantasy points"},
   {key:"playerFinal",name:"Player final stats",detail:"Each starter's final fantasy score and stats"},
@@ -17,7 +18,7 @@ const OPTIONS = [
   {key:"playoffPulse",name:"Playoff race alerts",detail:"Major estimated changes to your playoff outlook"},
 ];
 const DEFAULTS = {
-  matchupStart:true,touchdowns:true,receptions:false,rbYardage:false,bigPlays:false,
+  matchupStart:true,touchdowns:true,receptions:false,rbYardage:false,wrYardage:false,bigPlays:false,
   milestones:false,playerFinal:true,leadChanges:true,gameUpdates:true,
   finalScores:true,recordWatch:false,playoffPulse:false,selectedPlayers:[]
 };
@@ -123,7 +124,7 @@ export default function NotificationPreferences({ playersByOwner = {}, ownerName
             </button>
             {showPlayers && (
               <div className="dp-custom-alert-players-body">
-                <p>Use this for touchdowns, receptions, RB yardage, big plays, point milestones and final player stats. Leave every player unchecked to follow all your current starters.</p>
+                <p>Use this for touchdowns, receptions, RB and WR yardage, big plays, point milestones and final player stats. Leave every player unchecked to follow all your current starters.</p>
                 {players.length===0 ? (
                   <p>Current starters aren't available from ESPN right now. Your alerts will follow all starters unless you selected players previously.</p>
                 ) : (
