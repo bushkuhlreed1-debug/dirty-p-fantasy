@@ -1192,6 +1192,50 @@ async function runNotifications() {
           if(!old || receptions!==num(old.count))await setState(key,{count:receptions});
         }
 
+        // RB rushing and receiving totals are independent 10-yard milestones.
+        // Keep a high-water mark so negative plays/stat corrections do not repeat alerts.
+        if (String(starter.position || "").toUpperCase() === "RB") {
+          const nflEvent = nflEvents.find(event =>
+            (event.competitions?.[0]?.competitors || []).some(competitor =>
+              Number(competitor.team?.id) === Number(starter.proTeamId)
+            )
+          );
+          const playerSummary = nflEvent && summaryByEvent.get(String(nflEvent.id));
+          const pregame = nflEvent && eventState(nflEvent) === "pre";
+          const liveBox = playerSummary && (playerSummary.boxscore?.players || []).length > 0;
+          const key = "custom-rb-yards:"+season+":"+week+":"+ownerId+":"+playerId;
+          const old = await getState(key);
+          const next = {...(old || {})};
+          for (const [kind, category, label] of [
+            ["rush", "rush", "RUSHING"],
+            ["rec", "receiv", "RECEIVING"]
+          ]) {
+            const yards = numberOrNull(getStat(findCategory(box, category), ["YDS", "YARDS"]));
+            // Seed zero before kickoff (or before the first recorded carry/catch).
+            // An initial mid-game nonzero total is a baseline, not a backlog.
+            if (yards === null && !pregame && !liveBox) continue;
+            if (yards === null && next[kind] !== undefined) continue;
+            const level = Math.max(0, Math.floor((yards ?? 0) / 10));
+            const previous = numberOrNull(next[kind]);
+            if (previous !== null && level > previous) {
+              for (let milestone = previous + 1; milestone <= level; milestone++) {
+                pushesSent += await pushToOwner(subscriptions, ownerId, {
+                  category: "rbYardage",
+                  title: "🏈 " + label + " YARDS — " + name,
+                  body: name + " reached " + (milestone * 10) + " " + label.toLowerCase() +
+                    " yards (" + yards + " total).",
+                  tag: key + ":" + kind + ":" + milestone,
+                  url: "/"
+                }, name);
+              }
+            }
+            next[kind] = Math.max(previous ?? 0, level);
+          }
+          if (Object.keys(next).length && JSON.stringify(next) !== JSON.stringify(old)) {
+            await setState(key, next);
+          }
+        }
+
         const actual=teamPoints.has(playerId) ?
           numberOrNull(teamPoints.get(playerId)) :
           numberOrNull(liveScores.get(espnTeamIdForOwner(ownerId))?.startingLineup?.find(p=>String(p.playerId || p.id)===playerId)?.actualPoints);
