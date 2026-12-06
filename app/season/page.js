@@ -2586,6 +2586,22 @@ export default async function SeasonPage() {
       </header>
 
 
+      {showPlayoffRace && (
+        <section className="section-block" aria-labelledby="quick-playoff-path" style={{marginTop:16}}>
+          <div className="dp-panel" style={{padding:16}}>
+            <p className="eyebrow">PLAYOFF SCENARIOS</p>
+            <h2 id="quick-playoff-path" style={{margin:"4px 0 8px"}}>What Does Each Owner Need?</h2>
+            <form action="/playoff-scenarios" method="get" style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:8}}>
+              <select aria-label="Select owner for playoff requirements" name="owner" defaultValue="" required style={{flex:"1 1 180px",minWidth:0,maxWidth:"100%",padding:12,borderRadius:8,border:"1px solid var(--dp-line)",background:"var(--dp-white)",color:"var(--dp-ink)",fontSize:16}}>
+                <option value="" disabled>Choose an owner…</option>
+                {[...standings].filter(t=>Number(t.ownerId)>0).sort((a,b)=>String(a.ownerName).localeCompare(String(b.ownerName))).map(t=><option key={t.ownerId} value={t.ownerId}>{t.ownerName}</option>)}
+              </select>
+              <button type="submit" style={{padding:"12px 15px",borderRadius:8,border:"1px solid var(--dp-line)",background:"var(--dp-green-bg)",color:"var(--dp-green)",fontWeight:700,cursor:"pointer"}}>View playoff path →</button>
+            </form>
+          </div>
+        </section>
+      )}
+
       {showSeasonWelcome && (
         <section className="dp-season-welcome" aria-label={"Welcome to Dirty P "+season}>
           <div className="dp-season-welcome-kicker">A NEW SEASON · YEAR {season-2014+1}</div>

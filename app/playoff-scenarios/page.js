@@ -26,7 +26,9 @@ function isFinal(game) {
   );
 }
 
-export default async function PlayoffScenariosPage() {
+export default async function PlayoffScenariosPage({ searchParams }) {
+  const params = await searchParams;
+  const initialOwner = typeof params?.owner === "string" ? params.owner : "";
   await connection();
   let league;
 
@@ -203,6 +205,8 @@ export default async function PlayoffScenariosPage() {
       </nav>
 
       <ScenarioSimulator
+        key={initialOwner}
+        initialOwner={validOwnerIds.has(Number(initialOwner)) ? String(Number(initialOwner)) : ""}
         scenarios={scenarios}
         teams={teams}
         games={games}

@@ -640,10 +640,11 @@ export default function ScenarioSimulator({
   playoffCount = 4,
   completedGames = [],
   seedingRule = "",
-  scenarios
+  scenarios,
+  initialOwner = "",
 }) {
   const [selection, setSelection] =
-    useState("");
+    useState(initialOwner);
 
   const byId = useMemo(
     () =>
