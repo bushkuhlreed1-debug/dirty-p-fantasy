@@ -740,7 +740,7 @@ export default function ScenarioSimulator({
     "long-shot":
       `Projected playoff chance is below ${
         LONG_SHOT_CUTOFF * 100
-      }%. A playoff path may still exist, but the detailed weekly rooting guide is hidden.`,
+      }%. A playoff path may still exist; check the weekly rooting guide for possible results.`,
 
     unknown:
       "No playoff projection is available for this owner."
@@ -755,6 +755,177 @@ export default function ScenarioSimulator({
 
   return (
     <div className="dp-root">
+
+      <section className="dp-panel dp-road-panel" aria-labelledby="owner-playoff-heading">
+        <div className="dp-road-header">
+          <div>
+            <span className="dp-kicker">YOUR POSTSEASON PICTURE</span>
+            <h2 id="owner-playoff-heading">What Does Each Owner Need?</h2>
+            <p className="dp-muted">
+              Select an owner to see the wins, other results and scoring tiebreakers they need to make the playoffs.
+            </p>
+          </div>
+          {selection && owner && <div className="dp-road-probability">
+            <span>MAKE PLAYOFFS</span>
+            <strong>{pct(displayedBaseline)}</strong>
+            <span style={{marginTop:8}}>MISS PLAYOFFS</span>
+            <strong style={{color:"#e47d83"}}>{pct(1-Math.max(0,Math.min(1,displayedBaseline)))}</strong>
+            <small>{espnBaseline != null ? "ESPN projection" : "Model estimate"}</small>
+          </div>}
+        </div>
+
+        {!baseline.exact && (
+          <p className="dp-warning">
+            These counts come from{" "}
+            {baseline.iterations.toLocaleString()}
+            {" "}sampled seasons, not every
+            mathematical outcome.
+            Zero sampled paths does not
+            prove elimination or clinching.
+          </p>
+        )}
+
+        <label htmlFor="owner-playoff-select" className="dp-road-label" style={{display:"block",marginTop:14}}>SELECT OWNER</label>
+        <select id="owner-playoff-select" className="dp-select" value={selection} onChange={e=>setSelection(e.target.value)}>
+          <option value="">Choose an owner…</option>
+          {candidates.map(t=><option key={t.ownerId} value={String(t.ownerId)}>{t.ownerName}</option>)}
+        </select>
+        {selection && owner && !stats && <p className="dp-muted">No playoff projection is available for this owner.</p>}
+        {selection && owner && stats && (
+          <>
+            <div className="dp-report dp-road-report">
+              <div className="dp-between dp-road-owner-heading">
+                <div>
+                  <small className="dp-road-label">SELECTED OWNER</small>
+                  <h3>{owner.ownerName}</h3>
+                  <small className="dp-muted">{owner.wins}-{owner.losses} record · {owner.divisionName || "League standings"}</small>
+                </div>
+                <span className="dp-pill">{statusName}</span>
+              </div>
+
+              {!showSurvivalAdvice && (
+                <p className="dp-muted">
+                  {statusDescription}
+                </p>
+              )}
+
+              {showSurvivalAdvice &&
+                !extendedAvailable &&
+                !noGames && (
+                  <div className="dp-locked">
+                    <b>Detailed playoff paths open in Week {EXTENDED_SCENARIOS_START_WEEK}</b>
+                    <p>The weekly rooting guide remains available before then.</p>
+                  </div>
+                )}
+
+              {showSurvivalAdvice &&
+                extendedAvailable &&
+                !noGames && (
+                  <FinalPaths
+                    key={owner.ownerId}
+                    owner={owner}
+                    teams={teams}
+                    games={games}
+                    baseline={baseline}
+                    outcomeRows={scenarios.outcomeRows}
+                    playoffCount={playoffCount}
+                    byId={byId}
+                    completedGames={completedGames}
+                    seedingRule={seedingRule}
+                  />
+                )}
+
+              <h4 style={{marginTop:20}}>Playoff outlook breakdown</h4>
+              {stats.hunt > 0 && <p className="dp-muted" style={{lineHeight:1.5}}>
+                Elimination is possible in <b style={{color:"#e47d83"}}>{(stats.hunt + stats.out).toLocaleString()} of {baseline.iterations.toLocaleString()} {baseline.exact ? "remaining combinations" : "sampled outcomes"}</b>, including {stats.hunt.toLocaleString()} where the scoring tiebreaker decides the outcome.
+              </p>}
+              <div className="dp-three dp-road-stats">
+                {[
+                  { key: "clinch", title: "Berth guaranteed", color: "#55c993" },
+                  { key: "hunt", title: "Tiebreaker dependent", color: "#e6b65b" },
+                  { key: "risk", title: "Possible elimination", color: "#e47d83" }
+                ].map(x => (
+                  <div className="dp-stat dp-road-stat" key={x.key}>
+                    <strong style={{ color: x.color }}>
+                      {(x.key==="risk"?stats.hunt+stats.out:stats[x.key]).toLocaleString()}
+                    </strong>
+                    <small>{x.title}</small>
+                    <span>of {baseline.iterations.toLocaleString()} combinations</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="dp-stack">
+                {[
+                  "clinch",
+                  "hunt",
+                  "out"
+                ].map((k, i) => (
+                  <div
+                    key={k}
+                    style={{
+                      width: `${
+                        100 *
+                        stats[k] /
+                        baseline.iterations
+                      }%`,
+                      background: [
+                        "#55c993",
+                        "#e6b65b",
+                        "#e47d83"
+                      ][i]
+                    }}
+                  />
+                ))}
+              </div>
+
+              <small className="dp-muted">
+                Out of{" "}
+                {baseline.iterations.toLocaleString()}
+                {" "}
+                {baseline.exact
+                  ? "remaining combinations"
+                  : "sampled outcomes"}.
+                {" "}These are win/loss combination counts, not playoff probabilities. Possible elimination includes tiebreaker-dependent paths and guaranteed elimination, so the categories overlap. The bar below the counts separates guaranteed berths, tiebreaker-dependent outcomes, and guaranteed elimination.
+              </small>
+
+              <TiebreakerPanel
+                ownerId={owner.ownerId}
+                embedded
+                teams={teams}
+                completedGames={completedGames}
+                seedingRule={seedingRule}
+              />
+            </div>
+          </>
+        )}
+
+        {noGames && (
+          <p className="dp-muted">
+            No remaining regular-season
+            games were supplied. The
+            modeled playoff field is
+            based on current records
+            and points.
+          </p>
+        )}
+
+        <p className="dp-muted">
+          Model assumptions: if the league
+          has exactly two divisions,
+          division champions qualify
+          automatically and the remaining
+          berths go to wildcards. Winning
+          percentage and total points
+          determine modeled rankings.
+
+          Actual ESPN playoff rules
+          and the complete remaining
+          schedule must match for
+          clinching and elimination
+          classifications to be definitive.
+        </p>
+      </section>
 
       {/* ========================================
           1. PLAYOFF PERCENTAGES
@@ -1108,196 +1279,6 @@ export default function ScenarioSimulator({
       {/* ========================================
           3. ROAD TO THE PLAYOFFS
       ======================================== */}
-
-      <details className="dp-topic" open={true}>
-        <summary className="dp-topic-summary">
-          <span><small>POSTSEASON SCENARIOS</small><strong>Road to the Playoffs</strong><em>Paths to qualify, scenarios, and owner tiebreakers</em></span>
-          <span className="dp-topic-arrow" aria-hidden="true">⌄</span>
-        </summary>
-      <section className="dp-panel dp-road-panel">
-        <div className="dp-road-header">
-          <div>
-            <span className="dp-kicker">YOUR POSTSEASON PICTURE</span>
-            <h2>Road to the Playoffs</h2>
-            <p className="dp-muted">
-              Choose an owner to see their playoff outlook, possible paths, and
-              ESPN seeding tiebreakers in one place.
-            </p>
-          </div>
-          {owner && <div className="dp-road-probability">
-            <span>MAKE PLAYOFFS</span>
-            <strong>{pct(displayedBaseline)}</strong>
-            <span style={{marginTop:8}}>MISS PLAYOFFS</span>
-            <strong style={{color:"#e47d83"}}>{pct(1-Math.max(0,Math.min(1,displayedBaseline)))}</strong>
-            <small>{espnBaseline != null ? "ESPN projection" : "Model estimate"}</small>
-          </div>}
-        </div>
-
-        {!baseline.exact && (
-          <p className="dp-warning">
-            These counts come from{" "}
-            {baseline.iterations.toLocaleString()}
-            {" "}sampled seasons, not every
-            mathematical outcome.
-            Zero sampled paths does not
-            prove elimination or clinching.
-          </p>
-        )}
-
-        {owner && stats && (
-          <>
-            <select
-              className="dp-select"
-              value={id}
-              onChange={e =>
-                setSelection(
-                  e.target.value
-                )
-              }
-            >
-              {candidates.map(t => (
-                <option
-                  key={t.ownerId}
-                  value={t.ownerId}
-                >
-                  {t.ownerName}
-                </option>
-              ))}
-            </select>
-
-            <div className="dp-report dp-road-report">
-              <div className="dp-between dp-road-owner-heading">
-                <div>
-                  <small className="dp-road-label">SELECTED OWNER</small>
-                  <h3>{owner.ownerName}</h3>
-                  <small className="dp-muted">{owner.wins}-{owner.losses} record · {owner.divisionName || "League standings"}</small>
-                </div>
-                <span className="dp-pill">{statusName}</span>
-              </div>
-
-              {stats.hunt > 0 && <p className="dp-muted" style={{lineHeight:1.5}}>
-                Elimination is possible in <b style={{color:"#e47d83"}}>{(stats.hunt + stats.out).toLocaleString()} of {baseline.iterations.toLocaleString()} {baseline.exact ? "remaining combinations" : "sampled outcomes"}</b>, including {stats.hunt.toLocaleString()} where the scoring tiebreaker decides the outcome.
-              </p>}
-              <div className="dp-three dp-road-stats">
-                {[
-                  { key: "clinch", title: "Berth guaranteed", color: "#55c993" },
-                  { key: "hunt", title: "Tiebreaker dependent", color: "#e6b65b" },
-                  { key: "risk", title: "Possible elimination", color: "#e47d83" }
-                ].map(x => (
-                  <div className="dp-stat dp-road-stat" key={x.key}>
-                    <strong style={{ color: x.color }}>
-                      {(x.key==="risk"?stats.hunt+stats.out:stats[x.key]).toLocaleString()}
-                    </strong>
-                    <small>{x.title}</small>
-                    <span>of {baseline.iterations.toLocaleString()} combinations</span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="dp-stack">
-                {[
-                  "clinch",
-                  "hunt",
-                  "out"
-                ].map((k, i) => (
-                  <div
-                    key={k}
-                    style={{
-                      width: `${
-                        100 *
-                        stats[k] /
-                        baseline.iterations
-                      }%`,
-                      background: [
-                        "#55c993",
-                        "#e6b65b",
-                        "#e47d83"
-                      ][i]
-                    }}
-                  />
-                ))}
-              </div>
-
-              <small className="dp-muted">
-                Out of{" "}
-                {baseline.iterations.toLocaleString()}
-                {" "}
-                {baseline.exact
-                  ? "remaining combinations"
-                  : "sampled outcomes"}.
-                {" "}These are win/loss combination counts, not playoff probabilities. Possible elimination includes tiebreaker-dependent paths and guaranteed elimination, so the categories overlap. The bar below the counts separates guaranteed berths, tiebreaker-dependent outcomes, and guaranteed elimination.
-              </small>
-
-              {!showSurvivalAdvice && (
-                <p className="dp-muted">
-                  {statusDescription}
-                </p>
-              )}
-
-              {showSurvivalAdvice &&
-                !extendedAvailable &&
-                !noGames && (
-                  <div className="dp-locked">
-                    <b>Detailed playoff paths open in Week {EXTENDED_SCENARIOS_START_WEEK}</b>
-                    <p>The weekly rooting guide remains available before then.</p>
-                  </div>
-                )}
-
-              {showSurvivalAdvice &&
-                extendedAvailable &&
-                !noGames && (
-                  <FinalPaths
-                    key={owner.ownerId}
-                    owner={owner}
-                    teams={teams}
-                    games={games}
-                    baseline={baseline}
-                    outcomeRows={scenarios.outcomeRows}
-                    playoffCount={playoffCount}
-                    byId={byId}
-                    completedGames={completedGames}
-                    seedingRule={seedingRule}
-                  />
-                )}
-
-              <TiebreakerPanel
-                ownerId={owner.ownerId}
-                embedded
-                teams={teams}
-                completedGames={completedGames}
-                seedingRule={seedingRule}
-              />
-            </div>
-          </>
-        )}
-
-        {noGames && (
-          <p className="dp-muted">
-            No remaining regular-season
-            games were supplied. The
-            modeled playoff field is
-            based on current records
-            and points.
-          </p>
-        )}
-
-        <p className="dp-muted">
-          Model assumptions: if the league
-          has exactly two divisions,
-          division champions qualify
-          automatically and the remaining
-          berths go to wildcards. Winning
-          percentage and total points
-          determine modeled rankings.
-
-          Actual ESPN playoff rules
-          and the complete remaining
-          schedule must match for
-          clinching and elimination
-          classifications to be definitive.
-        </p>
-      </section>
-      </details>
 
       {/* ========================================
           STYLES
