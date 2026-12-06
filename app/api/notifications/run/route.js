@@ -1244,7 +1244,7 @@ async function runNotifications() {
           if(!old || receptions!==num(old.count))await setState(key,{count:receptions});
         }
 
-        // RB/WR/flex rushing and receiving, QB passing and rushing: independent 10-yard milestones.
+        // RB/WR/flex: 10-yard rushing and receiving milestones; QB: 50-yard passing and rushing milestones.
         // Keep a high-water mark so negative plays/stat corrections do not repeat alerts.
         const yardagePosition = yardageRole(starter);
         if (yardagePosition) {
@@ -1259,6 +1259,16 @@ async function runNotifications() {
           const key = "custom-"+yardagePosition.toLowerCase()+"-yards:"+season+":"+week+":"+ownerId+":"+playerId;
           const old = await getState(key);
           const next = {...(old || {})};
+          const yardageStep = yardagePosition === "QB" ? 50 : 10;
+          // Migrate stored QB 10-yard bucket counts exactly once without replaying
+          // old milestones or suppressing new 50-yard milestones.
+          if (yardagePosition === "QB" && next.yardageStep !== 50) {
+            for (const kind of ["pass", "rush"]) {
+              const previous = numberOrNull(next[kind]);
+              if (previous !== null) next[kind] = Math.floor(previous / 5);
+            }
+            next.yardageStep = 50;
+          }
           const yardageStats = yardagePosition === "QB" ? [
             ["pass", "pass", "PASSING"],
             ["rush", "rush", "RUSHING"]
@@ -1273,7 +1283,7 @@ async function runNotifications() {
             // send one current milestone, never a backlog of past thresholds.
             if (yards === null && !pregame && !liveBox) continue;
             if (yards === null && next[kind] !== undefined) continue;
-            const level = Math.max(0, Math.floor((yards ?? 0) / 10));
+            const level = Math.max(0, Math.floor((yards ?? 0) / yardageStep));
             const previous = numberOrNull(next[kind]);
             const gameState = nflEvent ? eventState(nflEvent) : starter.nflGameState;
             const crossed = previous !== null ? level > previous : gameState === "in" && level > 0;
@@ -1282,7 +1292,7 @@ async function runNotifications() {
                 category: yardagePosition === "RB" ? "rbYardage" : yardagePosition === "QB" ? "qbYardage" : "wrYardage",
                 title: "🏈 " + label + " YARDS — " + name,
                 body: label[0] + label.slice(1).toLowerCase() + ": " + yards + " total yards",
-                tag: key + ":" + kind + ":" + level,
+                tag: key + ":" + kind + ":" + (yardageStep === 50 ? "50yd:" : "") + level,
                 url: "/"
               });
             }
