@@ -1137,7 +1137,7 @@ async function runNotifications() {
   // to avoid replaying events from before activation.
   // ===================================================
 
-  // Group simultaneous RB/WR alerts per player and owner, then filter each part
+  // Group simultaneous QB/RB/WR alerts per player and owner, then filter each part
   // by the receiving device's preferences before sending a single push.
   const groupedSkillAlerts = new Map();
   const skillGameTotals = new Map();
@@ -1147,7 +1147,7 @@ async function runNotifications() {
     groupedSkillAlerts.get(key).parts.push(payload);
   }
   async function skillAlert(ownerId, starter, payload) {
-    if (["RB","WR"].includes(String(starter.position || "").toUpperCase())) {
+    if (["QB","RB","WR"].includes(String(starter.position || "").toUpperCase())) {
       queueSkillAlert(ownerId, starter.name, payload);
       return 0;
     }
@@ -1193,7 +1193,21 @@ async function runNotifications() {
 
         const recStat=getStat(findCategory(box,"receiv"),["REC","RECEPTIONS"]);
         const receptions=numberOrNull(recStat);
-        if (["RB","WR"].includes(String(starter.position || "").toUpperCase())) {
+        const positionForTotals=String(starter.position || "").toUpperCase();
+        if (positionForTotals==="QB") {
+          const passingBox=findCategory(box,"pass");
+          const rushingBox=findCategory(box,"rush");
+          const passing=numberOrNull(getStat(passingBox,["YDS","YARDS"]));
+          const rushing=numberOrNull(getStat(rushingBox,["YDS","YARDS"]));
+          const passTD=numberOrNull(getStat(passingBox,["TD","TDS","TOUCHDOWNS"]));
+          const rushTD=numberOrNull(getStat(rushingBox,["TD","TDS","TOUCHDOWNS"]));
+          const totals=[];
+          if(passing!==null) totals.push(passing+" PASS YDS");
+          if(rushing!==null) totals.push(rushing+" RUSH YDS");
+          if(passTD!==null) totals.push(passTD+" PASS TD");
+          if(rushTD!==null) totals.push(rushTD+" RUSH TD");
+          if(totals.length) skillGameTotals.set(ownerId+":"+normalize(name),totals.join(" · "));
+        } else if (["RB","WR"].includes(positionForTotals)) {
           const rushing=numberOrNull(getStat(findCategory(box,"rush"),["YDS","YARDS"]));
           const receiving=numberOrNull(getStat(findCategory(box,"receiv"),["YDS","YARDS"]));
           const totals=[];
@@ -1251,9 +1265,9 @@ async function runNotifications() {
             const level = Math.max(0, Math.floor((yards ?? 0) / 10));
             const previous = numberOrNull(next[kind]);
             if (previous !== null && level > previous) {
-              // A single RB/WR play can cross several milestones; include its
+              // A single play can cross several milestones; include its
               // highest crossed threshold and current total in one update.
-              const firstMilestone = ["RB","WR"].includes(yardagePosition) ? level : previous + 1;
+              const firstMilestone = level;
               for (let milestone = firstMilestone; milestone <= level; milestone++) {
                 pushesSent += await skillAlert(ownerId, starter, {
                   category: yardagePosition === "RB" ? "rbYardage" : yardagePosition === "QB" ? "qbYardage" : "wrYardage",
@@ -1525,7 +1539,7 @@ async function runNotifications() {
             continue;
           }
 
-          const grouped = matched.filter(player => ["RB","WR"].includes(String(player.position || "").toUpperCase()));
+          const grouped = matched.filter(player => ["QB","RB","WR"].includes(String(player.position || "").toUpperCase()));
           const ungrouped = matched.filter(player => !grouped.includes(player));
           const names = [...new Set(ungrouped.map(player => player.name))];
 
@@ -1577,7 +1591,7 @@ async function runNotifications() {
     });
   }
 
-  // Deliver one RB/WR notification per player for changes observed in this poll.
+  // Deliver one QB/RB/WR notification per player for changes observed in this poll.
   // Filter individual alert parts before composing, so disabled categories stay disabled.
   for (const {ownerId,name,parts} of groupedSkillAlerts.values()) {
     for (const subscription of subscriptions.get(Number(ownerId)) || []) {
@@ -1585,13 +1599,13 @@ async function runNotifications() {
       if (!matchesPlayer(prefs,name)) continue;
       const enabled = parts.filter(part => prefs[part.category] !== false);
       if (!enabled.length) continue;
-      const priority = ["touchdowns","receptions","rbYardage","wrYardage","bigPlays","milestones"];
+      const priority = ["touchdowns","receptions","qbYardage","rbYardage","wrYardage","bigPlays","milestones"];
       const ordered = [...enabled].sort((a,b)=>priority.indexOf(a.category)-priority.indexOf(b.category));
       const primary = ordered[0];
       const totals=skillGameTotals.get(ownerId+":"+normalize(name));
       // A single game-total line replaces repetitive threshold/catch messages.
       // Keep the scoring play and any other enabled alert details.
-      const details=totals?ordered.filter(part=>!["receptions","rbYardage","wrYardage"].includes(part.category)):ordered;
+      const details=totals?ordered.filter(part=>!["receptions","qbYardage","rbYardage","wrYardage"].includes(part.category)):ordered;
       const lines = [...new Set(details.flatMap(part=>String(part.body || "").split("\n")).filter(Boolean))];
       if(totals) lines.push("Game totals: "+totals);
       const tag = primary.tag + ":combined";
