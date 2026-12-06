@@ -1137,6 +1137,22 @@ async function runNotifications() {
   // to avoid replaying events from before activation.
   // ===================================================
 
+  // Group simultaneous RB/WR alerts per player and owner, then filter each part
+  // by the receiving device's preferences before sending a single push.
+  const groupedSkillAlerts = new Map();
+  function queueSkillAlert(ownerId, name, payload) {
+    const key = ownerId + ":" + normalize(name);
+    if (!groupedSkillAlerts.has(key)) groupedSkillAlerts.set(key, {ownerId,name,parts:[]});
+    groupedSkillAlerts.get(key).parts.push(payload);
+  }
+  async function skillAlert(ownerId, starter, payload) {
+    if (["RB","WR"].includes(String(starter.position || "").toUpperCase())) {
+      queueSkillAlert(ownerId, starter.name, payload);
+      return 0;
+    }
+    return pushToOwner(subscriptions,ownerId,payload,starter.name);
+  }
+
   const allPlays = [];
   for (const event of nflEvents) {
     if (eventState(event)==="pre") continue;
@@ -1181,14 +1197,14 @@ async function runNotifications() {
           const old=await getState(key);
           if(old && receptions>num(old.count)){
             const delta=receptions-num(old.count);
-            pushesSent+=await pushToOwner(subscriptions,ownerId,{
+            pushesSent+=await skillAlert(ownerId,starter,{
               category:"receptions",
               title:"🏈 RECEPTION — "+name,
               body:delta===1 ?
                 name+" caught a pass · "+receptions+" total receptions" :
                 name+" added "+delta+" catches · "+receptions+" total receptions",
               tag:key+":"+receptions,url:"/"
-            },name);
+            });
           }
           if(!old || receptions!==num(old.count))await setState(key,{count:receptions});
         }
@@ -1224,15 +1240,18 @@ async function runNotifications() {
             const level = Math.max(0, Math.floor((yards ?? 0) / 10));
             const previous = numberOrNull(next[kind]);
             if (previous !== null && level > previous) {
-              for (let milestone = previous + 1; milestone <= level; milestone++) {
-                pushesSent += await pushToOwner(subscriptions, ownerId, {
+              // A single RB/WR play can cross several milestones; include its
+              // highest crossed threshold and current total in one update.
+              const firstMilestone = ["RB","WR"].includes(yardagePosition) ? level : previous + 1;
+              for (let milestone = firstMilestone; milestone <= level; milestone++) {
+                pushesSent += await skillAlert(ownerId, starter, {
                   category: yardagePosition === "RB" ? "rbYardage" : yardagePosition === "QB" ? "qbYardage" : "wrYardage",
                   title: "🏈 " + label + " YARDS — " + name,
                   body: name + " reached " + (milestone * 10) + " " + label.toLowerCase() +
                     " yards (" + yards + " total).",
                   tag: key + ":" + kind + ":" + milestone,
                   url: "/"
-                }, name);
+                });
               }
             }
             next[kind] = Math.max(previous ?? 0, level);
@@ -1250,11 +1269,11 @@ async function runNotifications() {
           const old=await getState(key);
           const crossed=[10,20,30].filter(level=>actual>=level && old && num(old.points)<level);
           for(const level of crossed) {
-            pushesSent+=await pushToOwner(subscriptions,ownerId,{
+            pushesSent+=await skillAlert(ownerId,starter,{
               category:"milestones",title:"⭐ POINT MILESTONE — "+name,
               body:name+" reached "+level+" fantasy points (now "+actual.toFixed(1)+").",
               tag:key+":"+level,url:"/"
-            },name);
+            });
           }
           if(!old || actual!==num(old.points))await setState(key,{points:actual});
         }
@@ -1267,10 +1286,10 @@ async function runNotifications() {
           // Do not misattribute QB pass yardage to the passer.
           if(String(starter.position||"").toUpperCase()==="QB" &&
              /pass/i.test(play.text) && !/scrambl/i.test(play.text))continue;
-          pushesSent+=await pushToOwner(subscriptions,ownerId,{
+          pushesSent+=await skillAlert(ownerId,starter,{
             category:"bigPlays",title:"💥 BIG PLAY — "+name,
             body:play.text,tag:"custom-big:"+play.key+":"+ownerId,url:"/"
-          },name);
+          });
         }
       }
     }
@@ -1495,13 +1514,9 @@ async function runNotifications() {
             continue;
           }
 
-          const names = [
-            ...new Set(
-              matched.map(
-                (player) => player.name
-              )
-            ),
-          ];
+          const grouped = matched.filter(player => ["RB","WR"].includes(String(player.position || "").toUpperCase()));
+          const ungrouped = matched.filter(player => !grouped.includes(player));
+          const names = [...new Set(ungrouped.map(player => player.name))];
 
           const scoreText = matchupScore(
             game,
@@ -1518,7 +1533,13 @@ async function runNotifications() {
             .filter(Boolean)
             .join("\n");
 
-          pushesSent += await pushToOwner(
+          for (const player of grouped) {
+            queueSkillAlert(ownerId,player.name,{
+              category:"touchdowns",title:`🔥 TOUCHDOWN — ${player.name}`,
+              body,tag:`td:${play.key}:${ownerId}:${normalize(player.name)}`,url:"/"
+            });
+          }
+          if (names.length) pushesSent += await pushToOwner(
             subscriptions,
             ownerId,
             {
@@ -1543,6 +1564,28 @@ async function runNotifications() {
     await setState(tdStateKey, {
       seen: [...seen].slice(-250),
     });
+  }
+
+  // Deliver one RB/WR notification per player for changes observed in this poll.
+  // Filter individual alert parts before composing, so disabled categories stay disabled.
+  for (const {ownerId,name,parts} of groupedSkillAlerts.values()) {
+    for (const subscription of subscriptions.get(Number(ownerId)) || []) {
+      const prefs = subscription.preferences || {};
+      if (!matchesPlayer(prefs,name)) continue;
+      const enabled = parts.filter(part => prefs[part.category] !== false);
+      if (!enabled.length) continue;
+      const priority = ["touchdowns","receptions","rbYardage","wrYardage","bigPlays","milestones"];
+      const ordered = [...enabled].sort((a,b)=>priority.indexOf(a.category)-priority.indexOf(b.category));
+      const primary = ordered[0];
+      const lines = [...new Set(ordered.flatMap(part=>String(part.body || "").split("\n")).filter(Boolean))];
+      const tag = primary.tag + ":combined";
+      pushesSent += await pushToOwner(new Map([[Number(ownerId),[subscription]]]),ownerId,{
+        category:primary.category,
+        title:primary.title,
+        body:lines.join("\n"),
+        tag,url:"/"
+      },name);
+    }
   }
 
   // ===================================================
