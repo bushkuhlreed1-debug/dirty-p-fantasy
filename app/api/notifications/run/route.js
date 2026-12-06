@@ -1146,8 +1146,18 @@ async function runNotifications() {
     if (!groupedSkillAlerts.has(key)) groupedSkillAlerts.set(key, {ownerId,name,parts:[]});
     groupedSkillAlerts.get(key).parts.push(payload);
   }
+  // RB/WR/QB remain eligible regardless of lineup slot. Also include other
+  // skill-position players used in an ESPN flex slot (e.g. a tight end).
+  function yardageRole(player) {
+    const pos=String(player?.position || "").toUpperCase();
+    if (["QB","RB","WR"].includes(pos)) return pos;
+    const slot=Number(player?.lineupSlotId ?? player?.slotId ?? -1);
+    if (["TE","FLEX","RB/WR","WR/TE","OP"].includes(pos) &&
+        [3,5,7,22,23,24].includes(slot)) return "FLEX";
+    return null;
+  }
   async function skillAlert(ownerId, starter, payload) {
-    if (["QB","RB","WR"].includes(String(starter.position || "").toUpperCase())) {
+    if (yardageRole(starter)) {
       queueSkillAlert(ownerId, starter.name, payload);
       return 0;
     }
@@ -1193,7 +1203,7 @@ async function runNotifications() {
 
         const recStat=getStat(findCategory(box,"receiv"),["REC","RECEPTIONS"]);
         const receptions=numberOrNull(recStat);
-        const positionForTotals=String(starter.position || "").toUpperCase();
+        const positionForTotals=yardageRole(starter);
         if (positionForTotals==="QB") {
           const passingBox=findCategory(box,"pass");
           const rushingBox=findCategory(box,"rush");
@@ -1207,7 +1217,7 @@ async function runNotifications() {
           if(passTD!==null) totals.push(passTD+" PASS TD");
           if(rushTD!==null) totals.push(rushTD+" RUSH TD");
           if(totals.length) skillGameTotals.set(ownerId+":"+normalize(name),totals.join(" · "));
-        } else if (["RB","WR"].includes(positionForTotals)) {
+        } else if (["RB","WR","FLEX"].includes(positionForTotals)) {
           const rushing=numberOrNull(getStat(findCategory(box,"rush"),["YDS","YARDS"]));
           const receiving=numberOrNull(getStat(findCategory(box,"receiv"),["YDS","YARDS"]));
           const totals=[];
@@ -1234,10 +1244,10 @@ async function runNotifications() {
           if(!old || receptions!==num(old.count))await setState(key,{count:receptions});
         }
 
-        // RB rushing/receiving, WR receiving and QB passing/rushing are independent 10-yard milestones.
+        // RB/WR/flex rushing and receiving, QB passing and rushing: independent 10-yard milestones.
         // Keep a high-water mark so negative plays/stat corrections do not repeat alerts.
-        const yardagePosition = String(starter.position || "").toUpperCase();
-        if (["RB", "WR", "QB"].includes(yardagePosition)) {
+        const yardagePosition = yardageRole(starter);
+        if (yardagePosition) {
           const nflEvent = nflEvents.find(event =>
             (event.competitions?.[0]?.competitors || []).some(competitor =>
               Number(competitor.team?.id) === Number(starter.proTeamId)
@@ -1249,13 +1259,13 @@ async function runNotifications() {
           const key = "custom-"+yardagePosition.toLowerCase()+"-yards:"+season+":"+week+":"+ownerId+":"+playerId;
           const old = await getState(key);
           const next = {...(old || {})};
-          const yardageStats = yardagePosition === "RB" ? [
-            ["rush", "rush", "RUSHING"],
-            ["rec", "receiv", "RECEIVING"]
-          ] : yardagePosition === "QB" ? [
+          const yardageStats = yardagePosition === "QB" ? [
             ["pass", "pass", "PASSING"],
             ["rush", "rush", "RUSHING"]
-          ] : [["rec", "receiv", "RECEIVING"]];
+          ] : [
+            ["rush", "rush", "RUSHING"],
+            ["rec", "receiv", "RECEIVING"]
+          ];
           for (const [kind, category, label] of yardageStats) {
             const yards = numberOrNull(getStat(findCategory(box, category), ["YDS", "YARDS"]));
             // Seed zero before kickoff or when the active game's box score has
@@ -1536,7 +1546,7 @@ async function runNotifications() {
             continue;
           }
 
-          const grouped = matched.filter(player => ["QB","RB","WR"].includes(String(player.position || "").toUpperCase()));
+          const grouped = matched.filter(player => yardageRole(player));
           const ungrouped = matched.filter(player => !grouped.includes(player));
           const names = [...new Set(ungrouped.map(player => player.name))];
 
