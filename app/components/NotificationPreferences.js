@@ -8,7 +8,7 @@ const OPTIONS = [
   {key:"receptions",name:"Every reception",detail:"Receiving catches by your selected starters"},
   {key:"rbYardage",name:"RB yardage (every 10 yards)",detail:"Separate rushing and receiving yard milestones for selected running backs"},
   {key:"wrYardage",name:"WR receiving yards (every 10 yards)",detail:"Receiving yard milestones for selected wide receivers"},
-  {key:"qbYardage",name:"QB passing yards (every 10 yards)",detail:"Passing yard milestones for selected quarterbacks"},
+  {key:"qbYardage",name:"QB yardage (every 10 yards)",detail:"Separate passing and rushing yard milestones for selected quarterbacks"},
   {key:"bigPlays",name:"Big plays (20+ yards)",detail:"Big rushing or receiving plays by your starters"},
   {key:"milestones",name:"Fantasy point milestones",detail:"When a starter first passes 10, 20 or 30 fantasy points"},
   {key:"playerFinal",name:"Player final stats",detail:"Each starter's final fantasy score and stats"},

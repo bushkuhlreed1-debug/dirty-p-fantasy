@@ -1193,7 +1193,7 @@ async function runNotifications() {
           if(!old || receptions!==num(old.count))await setState(key,{count:receptions});
         }
 
-        // RB rushing/receiving, WR receiving and QB passing are independent 10-yard milestones.
+        // RB rushing/receiving, WR receiving and QB passing/rushing are independent 10-yard milestones.
         // Keep a high-water mark so negative plays/stat corrections do not repeat alerts.
         const yardagePosition = String(starter.position || "").toUpperCase();
         if (["RB", "WR", "QB"].includes(yardagePosition)) {
@@ -1211,7 +1211,10 @@ async function runNotifications() {
           const yardageStats = yardagePosition === "RB" ? [
             ["rush", "rush", "RUSHING"],
             ["rec", "receiv", "RECEIVING"]
-          ] : yardagePosition === "QB" ? [["pass", "pass", "PASSING"]] : [["rec", "receiv", "RECEIVING"]];
+          ] : yardagePosition === "QB" ? [
+            ["pass", "pass", "PASSING"],
+            ["rush", "rush", "RUSHING"]
+          ] : [["rec", "receiv", "RECEIVING"]];
           for (const [kind, category, label] of yardageStats) {
             const yards = numberOrNull(getStat(findCategory(box, category), ["YDS", "YARDS"]));
             // Seed zero before kickoff (or before the first recorded carry/catch).
