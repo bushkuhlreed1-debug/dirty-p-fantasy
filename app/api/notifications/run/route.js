@@ -569,6 +569,7 @@ function scoringPlaysFromSummary(summary, eventId) {
       return {
         key: `${eventId}:${play?.id || index}`,
         eventId,
+        scoringTeamId: numberOrNull(play?.team?.id),
 
         text:
           play?.text ||
@@ -1192,10 +1193,10 @@ async function runNotifications() {
           if(!old || receptions!==num(old.count))await setState(key,{count:receptions});
         }
 
-        // RB rushing/receiving and WR receiving totals are independent 10-yard milestones.
+        // RB rushing/receiving, WR receiving and QB passing are independent 10-yard milestones.
         // Keep a high-water mark so negative plays/stat corrections do not repeat alerts.
         const yardagePosition = String(starter.position || "").toUpperCase();
-        if (yardagePosition === "RB" || yardagePosition === "WR") {
+        if (["RB", "WR", "QB"].includes(yardagePosition)) {
           const nflEvent = nflEvents.find(event =>
             (event.competitions?.[0]?.competitors || []).some(competitor =>
               Number(competitor.team?.id) === Number(starter.proTeamId)
@@ -1210,7 +1211,7 @@ async function runNotifications() {
           const yardageStats = yardagePosition === "RB" ? [
             ["rush", "rush", "RUSHING"],
             ["rec", "receiv", "RECEIVING"]
-          ] : [["rec", "receiv", "RECEIVING"]];
+          ] : yardagePosition === "QB" ? [["pass", "pass", "PASSING"]] : [["rec", "receiv", "RECEIVING"]];
           for (const [kind, category, label] of yardageStats) {
             const yards = numberOrNull(getStat(findCategory(box, category), ["YDS", "YARDS"]));
             // Seed zero before kickoff (or before the first recorded carry/catch).
@@ -1222,7 +1223,7 @@ async function runNotifications() {
             if (previous !== null && level > previous) {
               for (let milestone = previous + 1; milestone <= level; milestone++) {
                 pushesSent += await pushToOwner(subscriptions, ownerId, {
-                  category: yardagePosition === "RB" ? "rbYardage" : "wrYardage",
+                  category: yardagePosition === "RB" ? "rbYardage" : yardagePosition === "QB" ? "qbYardage" : "wrYardage",
                   title: "🏈 " + label + " YARDS — " + name,
                   body: name + " reached " + (milestone * 10) + " " + label.toLowerCase() +
                     " yards (" + yards + " total).",
@@ -1477,6 +1478,10 @@ async function runNotifications() {
 
           const matched = starters.filter(
             (starter) =>
+              // Passing and rushing TDs count for QBs, not an opponent's defensive TD.
+              (String(starter.position || "").toUpperCase() !== "QB" ||
+                !play.scoringTeamId || !Number(starter.proTeamId) ||
+                Number(starter.proTeamId) === play.scoringTeamId) &&
               starterMatchesPlay(
                 starter,
                 play
