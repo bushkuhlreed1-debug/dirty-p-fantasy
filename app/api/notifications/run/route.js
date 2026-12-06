@@ -1258,26 +1258,23 @@ async function runNotifications() {
           ] : [["rec", "receiv", "RECEIVING"]];
           for (const [kind, category, label] of yardageStats) {
             const yards = numberOrNull(getStat(findCategory(box, category), ["YDS", "YARDS"]));
-            // Seed zero before kickoff (or before the first recorded carry/catch).
-            // An initial mid-game nonzero total is a baseline, not a backlog.
+            // Seed zero before kickoff or when the active game's box score has
+            // not yet recorded this stat. On a first mid-game observation,
+            // send one current milestone, never a backlog of past thresholds.
             if (yards === null && !pregame && !liveBox) continue;
             if (yards === null && next[kind] !== undefined) continue;
             const level = Math.max(0, Math.floor((yards ?? 0) / 10));
             const previous = numberOrNull(next[kind]);
-            if (previous !== null && level > previous) {
-              // A single play can cross several milestones; include its
-              // highest crossed threshold and current total in one update.
-              const firstMilestone = level;
-              for (let milestone = firstMilestone; milestone <= level; milestone++) {
-                pushesSent += await skillAlert(ownerId, starter, {
-                  category: yardagePosition === "RB" ? "rbYardage" : yardagePosition === "QB" ? "qbYardage" : "wrYardage",
-                  title: "🏈 " + label + " YARDS — " + name,
-                  body: name + " reached " + (milestone * 10) + " " + label.toLowerCase() +
-                    " yards (" + yards + " total).",
-                  tag: key + ":" + kind + ":" + milestone,
-                  url: "/"
-                });
-              }
+            const gameState = nflEvent ? eventState(nflEvent) : starter.nflGameState;
+            const crossed = previous !== null ? level > previous : gameState === "in" && level > 0;
+            if (crossed) {
+              pushesSent += await skillAlert(ownerId, starter, {
+                category: yardagePosition === "RB" ? "rbYardage" : yardagePosition === "QB" ? "qbYardage" : "wrYardage",
+                title: "🏈 " + label + " YARDS — " + name,
+                body: label[0] + label.slice(1).toLowerCase() + ": " + yards + " total yards",
+                tag: key + ":" + kind + ":" + level,
+                url: "/"
+              });
             }
             next[kind] = Math.max(previous ?? 0, level);
           }
@@ -1605,7 +1602,7 @@ async function runNotifications() {
       const totals=skillGameTotals.get(ownerId+":"+normalize(name));
       // A single game-total line replaces repetitive threshold/catch messages.
       // Keep the scoring play and any other enabled alert details.
-      const details=totals?ordered.filter(part=>!["receptions","qbYardage","rbYardage","wrYardage"].includes(part.category)):ordered;
+      const details=totals?ordered.filter(part=>part.category!=="receptions"):ordered;
       const lines = [...new Set(details.flatMap(part=>String(part.body || "").split("\n")).filter(Boolean))];
       if(totals) lines.push("Game totals: "+totals);
       const tag = primary.tag + ":combined";
