@@ -1140,6 +1140,7 @@ async function runNotifications() {
   // Group simultaneous RB/WR alerts per player and owner, then filter each part
   // by the receiving device's preferences before sending a single push.
   const groupedSkillAlerts = new Map();
+  const skillGameTotals = new Map();
   function queueSkillAlert(ownerId, name, payload) {
     const key = ownerId + ":" + normalize(name);
     if (!groupedSkillAlerts.has(key)) groupedSkillAlerts.set(key, {ownerId,name,parts:[]});
@@ -1192,6 +1193,16 @@ async function runNotifications() {
 
         const recStat=getStat(findCategory(box,"receiv"),["REC","RECEPTIONS"]);
         const receptions=numberOrNull(recStat);
+        if (["RB","WR"].includes(String(starter.position || "").toUpperCase())) {
+          const rushing=numberOrNull(getStat(findCategory(box,"rush"),["YDS","YARDS"]));
+          const receiving=numberOrNull(getStat(findCategory(box,"receiv"),["YDS","YARDS"]));
+          const totals=[];
+          if (receptions!==null) totals.push(receptions+" REC");
+          if (receiving!==null) totals.push(receiving+" REC YDS");
+          if (rushing!==null) totals.push(rushing+" RUSH YDS");
+          if (receiving!==null && rushing!==null) totals.push((receiving+rushing)+" TOTAL YDS");
+          if (totals.length) skillGameTotals.set(ownerId+":"+normalize(name),totals.join(" · "));
+        }
         if(receptions!==null) {
           const key="custom-rec:"+season+":"+week+":"+ownerId+":"+playerId;
           const old=await getState(key);
@@ -1577,7 +1588,12 @@ async function runNotifications() {
       const priority = ["touchdowns","receptions","rbYardage","wrYardage","bigPlays","milestones"];
       const ordered = [...enabled].sort((a,b)=>priority.indexOf(a.category)-priority.indexOf(b.category));
       const primary = ordered[0];
-      const lines = [...new Set(ordered.flatMap(part=>String(part.body || "").split("\n")).filter(Boolean))];
+      const totals=skillGameTotals.get(ownerId+":"+normalize(name));
+      // A single game-total line replaces repetitive threshold/catch messages.
+      // Keep the scoring play and any other enabled alert details.
+      const details=totals?ordered.filter(part=>!["receptions","rbYardage","wrYardage"].includes(part.category)):ordered;
+      const lines = [...new Set(details.flatMap(part=>String(part.body || "").split("\n")).filter(Boolean))];
+      if(totals) lines.push("Game totals: "+totals);
       const tag = primary.tag + ":combined";
       pushesSent += await pushToOwner(new Map([[Number(ownerId),[subscription]]]),ownerId,{
         category:primary.category,
