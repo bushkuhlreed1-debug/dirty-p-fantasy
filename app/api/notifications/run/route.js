@@ -7,6 +7,8 @@ import { getMatchupIntel } from "../../../../lib/matchupIntel";
 import { getEspnLiveScoreMap } from "../../../../lib/espnLiveScore";
 import { readPushPreferences, notificationCategory, matchesPlayer } from "../../../../lib/pushPreferences";
 import { buildRecordWatches, buildPlayoffPulse } from "../../../../lib/liveFeatures";
+import { clinchedOwners } from "../../../../lib/playoffClinches";
+import { getNflGameMap } from "../../../../lib/nflGameScores";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -942,80 +944,6 @@ function buildPlayerStatLine(starter, boxStats) {
 // =====================================================
 
 
- // Determine actual berth guarantees without using ESPN's playoff badge or projected odds.
- // Dirty P uses two division winners and two wild cards.
- function clinchedOwners(league) {
-   const teams=league.currentTeams||[], end=Number(league.regularSeasonMatchupCount), slots=Number(league.playoffTeamCount);
-   if(!end||slots!==4||teams.length<=slots||league.unmatchedEspnOwners?.length)return [];
-   const ids=teams.map((_,i)=>i), index=new Map(teams.map((t,i)=>[Number(t.owner_id),i])), divisions=new Map();
-   if(index.size!==teams.length||index.has(0)||index.has(NaN))return [];
-   for(const i of ids){
-     const d=teams[i].division_id;
-     if(d==null||d==="")return [];
-     const k=String(d);if(!divisions.has(k))divisions.set(k,[]);divisions.get(k).push(i);
-   }
-   if(divisions.size!==2)return [];
-   const groups=[...divisions.values()], rows=ids.map(()=>({record:0,pf:0})), seen=ids.map(()=>new Set()), pending=[];
-   const schedule=[...new Map((league.currentSeasonMatchups||[]).filter(g=>!g.is_playoff&&!g.is_consolation&&!g.is_championship&&!g.is_third_place&&Number(g.matchup_period)>0&&Number(g.matchup_period)<=end&&index.has(Number(g.home_owner_id))&&index.has(Number(g.away_owner_id))&&Number(g.home_owner_id)!==Number(g.away_owner_id)).map(g=>[[Number(g.matchup_period),...[Number(g.home_owner_id),Number(g.away_owner_id)].sort((a,b)=>a-b)].join(":"),g])).values()];
-   for(const g of schedule){
-     const h=index.get(Number(g.home_owner_id)),a=index.get(Number(g.away_owner_id)),w=Number(g.matchup_period);
-     if(seen[h].has(w)||seen[a].has(w))return [];
-     seen[h].add(w);seen[a].add(w);
-     if(!isFinal(g)){pending.push({h,a});continue;}
-     const hs=numberOrNull(g.home_score),as=numberOrNull(g.away_score),winner=String(g.winner||"").toUpperCase();
-     if(hs===null||as===null||!["HOME","AWAY","TIE"].includes(winner))return [];
-     rows[h].pf+=hs;rows[a].pf+=as;
-     rows[h].record+=winner==="HOME"?1:winner==="TIE"?.5:0;
-     rows[a].record+=winner==="AWAY"?1:winner==="TIE"?.5:0;
-   }
-   if(seen.some(s=>s.size!==end))return [];
-   const pfRule=!pending.length&&/TOTAL_POINTS|POINTS_FOR|POINTS_SCORED/.test(String(league.playoffSeedingRule||"").toUpperCase());
-   const compare=(a,b)=>rows[a].record-rows[b].record||(pfRule?Math.round(rows[a].pf*100)-Math.round(rows[b].pf*100):0);
-   const guaranteed=new Set(ids);
-   function check(){
-     const leaders=groups.map(group=>group.filter(i=>group.every(j=>compare(i,j)>=0)));
-     // Consider every possible division winner, then assume any unresolved
-     // wild-card tiebreak can go against the target.
-     for(const a of leaders[0])for(const b of leaders[1]){
-       for(const i of [...guaranteed]){
-         if(i===a||i===b)continue;
-         if(ids.filter(j=>j!==i&&j!==a&&j!==b&&compare(j,i)>=0).length>=slots-2)guaranteed.delete(i);
-       }
-     }
-   }
-   if(pending.length<=9){
-     function visit(k){
-       if(!guaranteed.size)return;
-       if(k===pending.length){check();return;}
-       const {h,a}=pending[k];
-       for(const x of [0,.5,1]){
-         rows[h].record+=x;rows[a].record+=1-x;visit(k+1);rows[h].record-=x;rows[a].record-=1-x;
-       }
-     }
-     visit(0);
-   }else{
-     // Safe early-season bound; never call an unresolved tie a clinch.
-     const left=ids.map(()=>0);for(const g of pending){left[g.h]++;left[g.a]++;}
-     for(const i of ids){
-       const group=groups.find(g=>g.includes(i));
-       const winsDivision=group.every(j=>j===i||rows[i].record>rows[j].record+left[j]);
-       const guaranteedWild=ids.filter(j=>j!==i&&rows[j].record+left[j]>=rows[i].record).length<slots-2;
-       if(!winsDivision&&!guaranteedWild)guaranteed.delete(i);
-     }
-   }
-   // Once the real semifinal bracket exists it is authoritative, including
-   // leagues with a non-PF or unavailable tiebreak rule.
-   const bracket=new Set();
-   if(!pending.length&&Number(league.currentWeek)>end){
-     for(const g of league.currentSeasonMatchups||[]){
-       if(Number(g.matchup_period)===end+1&&g.is_playoff&&!g.is_consolation&&!g.is_third_place&&index.has(Number(g.home_owner_id))&&index.has(Number(g.away_owner_id))&&Number(g.home_owner_id)!==Number(g.away_owner_id)){
-         bracket.add(index.get(Number(g.home_owner_id)));bracket.add(index.get(Number(g.away_owner_id)));
-       }
-     }
-   }
-   const official=bracket.size===slots;
-   return [...(official?bracket:guaranteed)].map(i=>({ownerId:Number(teams[i].owner_id),name:teams[i].owner_name||(league.owners||[]).find(o=>Number(o.id)===Number(teams[i].owner_id))?.name||"Owner",basis:official?"official bracket":pending.length?"mathematically guaranteed":"final regular-season results"}));
- }
 
 async function runNotifications() {
   const league = await getLeagueData();
@@ -1067,8 +995,9 @@ async function runNotifications() {
   let pushesSent = 0;
 
   // League-wide playoff berth alerts, once per qualifying owner and device per season.
+  const [liveScores, clinchNflGames] = await Promise.all([getLiveFantasyScores(season,week),getNflGameMap(season,week)]);
   try{
-    for(const clinched of clinchedOwners(league)){
+    for(const clinched of clinchedOwners(league,week,liveScores,clinchNflGames)){
       for(const devices of subscriptions.values())for(const device of devices){
         if(device.preferences?.playoffClinch===false)continue;
         const key="playoff-clinch:"+season+":"+clinched.ownerId+":"+device.id;
@@ -1076,7 +1005,7 @@ async function runNotifications() {
         if(claimError?.code==="23505")continue;
         if(claimError)throw claimError;
         try{
-          await sendPush(device,{category:"playoffClinch",title:"🏆 PLAYOFF BERTH CLINCHED",body:clinched.name+" has secured a Dirty P playoff spot. "+(clinched.basis==="mathematically guaranteed"?"No remaining outcome can knock them out.":clinched.basis==="official bracket"?"The playoff bracket confirms it.":"Confirmed by final regular-season results."),tag:"playoff-clinch:"+season+":"+clinched.ownerId,url:"/playoff-scenarios"});
+          await sendPush(device,{category:"playoffClinch",title:"🏆 PLAYOFF BERTH CLINCHED",body:clinched.name+" has secured a Dirty P playoff spot. "+(clinched.basis==="mathematically guaranteed"?"No remaining outcome can knock them out.":clinched.basis==="official bracket"?"The playoff bracket confirms it.":clinched.basis==="completed live scoring"?"Confirmed by completed NFL games and live fantasy scoring.":"Confirmed by final regular-season results."),tag:"playoff-clinch:"+season+":"+clinched.ownerId,url:"/playoff-scenarios"});
           pushesSent++;
         }catch(error){
           await supabaseAdmin.from("notification_state").delete().eq("state_key",key);
@@ -1156,10 +1085,7 @@ async function runNotifications() {
   // FIX: This is our source for live scores.
   // ===================================================
 
-  const liveScores = await getLiveFantasyScores(
-    season,
-    week
-  );
+  // Live scores already loaded for the independent playoff clinch check.
 
   // ===================================================
   // LOAD NFL EVENTS
