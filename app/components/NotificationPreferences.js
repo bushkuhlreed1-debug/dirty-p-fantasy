@@ -16,12 +16,13 @@ const OPTIONS = [
   {key:"gameUpdates",name:"Thursday & Sunday updates",detail:"End-of-day fantasy matchup score summaries"},
   {key:"finalScores",name:"Matchup final score",detail:"The final result of your head-to-head matchup"},
   {key:"recordWatch",name:"League record alerts",detail:"When your team approaches or breaks a league scoring record"},
+  {key:"playoffClinch",name:"Playoff berth clinched",detail:"When any Dirty P owner mathematically secures a playoff spot"},
   {key:"playoffPulse",name:"Playoff race alerts",detail:"Major estimated changes to your playoff outlook"},
 ];
 const DEFAULTS = {
   matchupStart:true,touchdowns:true,receptions:false,rbYardage:false,wrYardage:false,qbYardage:false,bigPlays:false,
   milestones:false,playerFinal:true,leadChanges:true,gameUpdates:true,
-  finalScores:true,recordWatch:false,playoffPulse:false,selectedPlayers:[]
+  finalScores:true,recordWatch:false,playoffPulse:false,playoffClinch:true,selectedPlayers:[]
 };
 const normalized = value => String(value || "").toLowerCase().replace(/[^a-z0-9]/g,"");
 
