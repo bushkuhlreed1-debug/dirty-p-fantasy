@@ -2225,6 +2225,7 @@ export default async function SeasonPage() {
   const finaleSpotlight = showPlayoffRace && week === regularSeasonEnd && displayWeek === regularSeasonEnd;
   const finaleStatus=new Map((playoffOutlook?.movers||[]).map(o=>[Number(o.ownerId),o.status]));
   const clinchedByOwner=new Map(clinchedOwners(league,week,displayWeek===week?liveScores:new Map(),displayWeek===week?nflGames:{}).map(o=>[o.ownerId,o]));
+  const liveClinchedByOwner=new Map((displayWeek===week?clinchedOwners(league,week,liveScores,nflGames,true):[]).filter(o=>!clinchedByOwner.has(o.ownerId)&&o.basis==="practical live clinch").map(o=>[o.ownerId,o]));
   for(const [id,status] of finaleStatus)if(status==="Clinched"&&!clinchedByOwner.has(id))finaleStatus.set(id,"In contention");
   for(const id of clinchedByOwner.keys())finaleStatus.set(id,"Clinched");
   const finaleContenders=new Map(standings.filter(t=>{
@@ -2850,7 +2851,8 @@ export default async function SeasonPage() {
                             statusMap.get(team.ownerId) ??
                             "Outside";
                           const clinched = clinchedByOwner.get(Number(team.ownerId));
-                          const isEliminated = !clinched && (finaleStatus.get(Number(team.ownerId)) === "Eliminated" ||
+                          const liveClinched = liveClinchedByOwner.get(Number(team.ownerId));
+                          const isEliminated = !clinched && !liveClinched && (finaleStatus.get(Number(team.ownerId)) === "Eliminated" ||
                             (!showPlayoffRace && regularSeasonFinished(league) && !unmatchedEspnOwners.length && status === "Outside"));
 
                           const isLeader =
@@ -2861,7 +2863,7 @@ export default async function SeasonPage() {
                             !isEliminated && status ===
                             "Wild Card";
 
-                          const isPlayoff = !isEliminated && (Boolean(clinched) || status !== "Outside");
+                          const isPlayoff = !isEliminated && (Boolean(clinched || liveClinched) || status !== "Outside");
                           const clinchingLive = !clinched && !isEliminated && finaleSpotlight && liveStandings?.liveFieldAvailable && status !== "Outside";
 
                           return (
@@ -2914,7 +2916,7 @@ export default async function SeasonPage() {
                               <td>
                                 <span
                                   className={
-                                    clinched ? "dp-status-clinched"
+                                    clinched || liveClinched ? "dp-status-clinched"
                                       : isEliminated ? "dp-status-eliminated"
                                       : isLeader
                                       ? "dp-status-division"
@@ -2924,6 +2926,7 @@ export default async function SeasonPage() {
                                   }
                                 >
                                   {clinched ? "CLINCHED"
+                                    : liveClinched ? "LIVE CLINCHED"
                                     : isEliminated ? "ELIMINATED"
                                     : clinchingLive ? "IN IF SCORES HOLD"
                                     : isLeader
@@ -2934,7 +2937,7 @@ export default async function SeasonPage() {
                                     ? "PLAYOFF"
                                     : "—"}
                                 </span>
-                                {!clinched && !isEliminated && liveTeam?.projectedStatus && <small className="dp-live-standing-sub">Proj. {liveTeam.projectedStatus === "Outside" ? "OUT" : liveTeam.projectedStatus === "Division Leader" ? "DIV" : "WC"}</small>}
+                                {!clinched && !liveClinched && !isEliminated && liveTeam?.projectedStatus && <small className="dp-live-standing-sub">Proj. {liveTeam.projectedStatus === "Outside" ? "OUT" : liveTeam.projectedStatus === "Division Leader" ? "DIV" : "WC"}</small>}
                               </td>
                             </tr>
                           );
@@ -2960,8 +2963,8 @@ export default async function SeasonPage() {
         <div className="dp-standings-bottom">
           <p className="dp-standings-note">
             {!showPlayoffRace ? "Final regular-season standings." : liveStandings ? !liveStandings.liveFieldAvailable ? "Live scoring is available, but the playoff field is unresolved. Highlights show official playoff positions until the live tiebreaker is resolved." : "PF and PA include actual live scores. W-L and seed are official; projected labels use projected scores. Highlights and playoff spots reflect who would qualify if actual live scores held. Updates with the live scoreboard." : hasTwoDivisions
-              ? "Each division leader and the highest-ranked remaining wild cards currently occupy playoff spots. CLINCHED means a guaranteed playoff berth; IN IF SCORES HOLD means the current live scores would qualify the owner."
-              : "Current playoff positions are based on ESPN seeding. CLINCHED means a guaranteed playoff berth; IN IF SCORES HOLD means the current live scores would qualify the owner."}
+              ? "Each division leader and the highest-ranked remaining wild cards currently occupy playoff spots. CLINCHED means a guaranteed berth; LIVE CLINCHED means a very strong lead based on remaining players and scoring margins, subject to unusual outcomes or stat corrections; IN IF SCORES HOLD means the current live scores would qualify the owner."
+              : "Current playoff positions are based on ESPN seeding. CLINCHED means a guaranteed berth; LIVE CLINCHED means a very strong lead based on remaining players and scoring margins, subject to unusual outcomes or stat corrections; IN IF SCORES HOLD means the current live scores would qualify the owner."}
           </p>
 
           {showPlayoffRace && <Link
