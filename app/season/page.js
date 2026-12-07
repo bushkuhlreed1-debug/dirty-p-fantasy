@@ -14,6 +14,7 @@ import HomeCategory from "../components/HomeCategory";
 import SeasonPhaseTabs from "../components/SeasonPhaseTabs";
 import MatchupLineupSwitcher from "../components/MatchupLineupSwitcher";
 import { buildRecordWatches, buildPlayoffPulse } from "../../lib/liveFeatures";
+import { clinchedOwners } from "../../lib/playoffClinches";
 import {buildLegacyStakes} from "../../lib/legacyFeatures";
 import {LegacyStakes} from "../components/LegacyFeatures";
 import { getPlayerRecordWatches } from "../../lib/playerRecordWatch";
@@ -2223,6 +2224,9 @@ export default async function SeasonPage() {
   // Automatically spotlight the unresolved playoff race on the final regular-season week.
   const finaleSpotlight = showPlayoffRace && week === regularSeasonEnd && displayWeek === regularSeasonEnd;
   const finaleStatus=new Map((playoffOutlook?.movers||[]).map(o=>[Number(o.ownerId),o.status]));
+  const clinchedByOwner=new Map(clinchedOwners(league,week,displayWeek===week?liveScores:new Map(),displayWeek===week?nflGames:{}).map(o=>[o.ownerId,o]));
+  for(const [id,status] of finaleStatus)if(status==="Clinched"&&!clinchedByOwner.has(id))finaleStatus.set(id,"In contention");
+  for(const id of clinchedByOwner.keys())finaleStatus.set(id,"Clinched");
   const finaleContenders=new Map(standings.filter(t=>{
     const status=finaleStatus.get(Number(t.ownerId));
     if(status)return status!=="Clinched"&&status!=="Eliminated";
@@ -2845,9 +2849,9 @@ export default async function SeasonPage() {
                             liveTeam?.liveStatus ??
                             statusMap.get(team.ownerId) ??
                             "Outside";
-                          const isEliminated =
-                            finaleStatus.get(Number(team.ownerId)) === "Eliminated" ||
-                            (!showPlayoffRace && regularSeasonFinished(league) && !unmatchedEspnOwners.length && status === "Outside");
+                          const clinched = clinchedByOwner.get(Number(team.ownerId));
+                          const isEliminated = !clinched && (finaleStatus.get(Number(team.ownerId)) === "Eliminated" ||
+                            (!showPlayoffRace && regularSeasonFinished(league) && !unmatchedEspnOwners.length && status === "Outside"));
 
                           const isLeader =
                             !isEliminated && status ===
@@ -2857,9 +2861,8 @@ export default async function SeasonPage() {
                             !isEliminated && status ===
                             "Wild Card";
 
-                          const isPlayoff =
-                            !isEliminated && status !==
-                            "Outside";
+                          const isPlayoff = !isEliminated && (Boolean(clinched) || status !== "Outside");
+                          const clinchingLive = !clinched && !isEliminated && finaleSpotlight && liveStandings?.liveFieldAvailable && status !== "Outside";
 
                           return (
                             <tr
@@ -2898,6 +2901,7 @@ export default async function SeasonPage() {
 
                               <td>
                                 {record(team)}
+                                 {liveTeam && <small className="dp-live-standing-sub">Live {liveTeam.liveWins}–{liveTeam.liveLosses}{liveTeam.liveTies?`–${liveTeam.liveTies}`:""}</small>}
                               </td>
 
                               <td>
@@ -2910,8 +2914,8 @@ export default async function SeasonPage() {
                               <td>
                                 <span
                                   className={
-                                    isEliminated
-                                      ? "dp-status-eliminated"
+                                    clinched ? "dp-status-clinched"
+                                      : isEliminated ? "dp-status-eliminated"
                                       : isLeader
                                       ? "dp-status-division"
                                       : isPlayoff
@@ -2919,8 +2923,9 @@ export default async function SeasonPage() {
                                       : "dp-status-out"
                                   }
                                 >
-                                  {isEliminated
-                                    ? "ELIMINATED"
+                                  {clinched ? "CLINCHED"
+                                    : isEliminated ? "ELIMINATED"
+                                    : clinchingLive ? "IN IF SCORES HOLD"
                                     : isLeader
                                     ? "DIVISION"
                                     : isWildCard
@@ -2929,7 +2934,7 @@ export default async function SeasonPage() {
                                     ? "PLAYOFF"
                                     : "—"}
                                 </span>
-                                {!isEliminated && liveTeam?.projectedStatus && <small className="dp-live-standing-sub">Proj. {liveTeam.projectedStatus === "Outside" ? "OUT" : liveTeam.projectedStatus === "Division Leader" ? "DIV" : "WC"}</small>}
+                                {!clinched && !isEliminated && liveTeam?.projectedStatus && <small className="dp-live-standing-sub">Proj. {liveTeam.projectedStatus === "Outside" ? "OUT" : liveTeam.projectedStatus === "Division Leader" ? "DIV" : "WC"}</small>}
                               </td>
                             </tr>
                           );
@@ -2955,8 +2960,8 @@ export default async function SeasonPage() {
         <div className="dp-standings-bottom">
           <p className="dp-standings-note">
             {!showPlayoffRace ? "Final regular-season standings." : liveStandings ? !liveStandings.liveFieldAvailable ? "Live scoring is available, but the playoff field is unresolved. Highlights show official playoff positions until the live tiebreaker is resolved." : "PF and PA include actual live scores. W-L and seed are official; projected labels use projected scores. Highlights and playoff spots reflect who would qualify if actual live scores held. Updates with the live scoreboard." : hasTwoDivisions
-              ? "Each division leader and the highest-ranked remaining wild cards currently occupy playoff spots. These are not clinched berths."
-              : "Current playoff positions are based on ESPN seeding. These are not clinched berths."}
+              ? "Each division leader and the highest-ranked remaining wild cards currently occupy playoff spots. CLINCHED means a guaranteed playoff berth; IN IF SCORES HOLD means the current live scores would qualify the owner."
+              : "Current playoff positions are based on ESPN seeding. CLINCHED means a guaranteed playoff berth; IN IF SCORES HOLD means the current live scores would qualify the owner."}
           </p>
 
           {showPlayoffRace && <Link
@@ -3420,6 +3425,8 @@ export default async function SeasonPage() {
           font-weight: 800;
           font-size: 11px;
         }
+
+        .dp-status-clinched { color:var(--dp-green, #168044);font-size:10px;font-weight:900;white-space:nowrap; }
 
         .dp-status-eliminated {
           color:var(--dp-red, #b42318);
