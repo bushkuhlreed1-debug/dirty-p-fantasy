@@ -997,15 +997,19 @@ async function runNotifications() {
   // League-wide playoff berth alerts, once per qualifying owner and device per season.
   const [liveScores, clinchNflGames] = await Promise.all([getLiveFantasyScores(season,week),getNflGameMap(season,week)]);
   try{
-    for(const clinched of clinchedOwners(league,week,liveScores,clinchNflGames)){
+    const guaranteed=clinchedOwners(league,week,liveScores,clinchNflGames);
+    const guaranteedIds=new Set(guaranteed.map(o=>o.ownerId));
+    const practical=clinchedOwners(league,week,liveScores,clinchNflGames,true).filter(o=>!guaranteedIds.has(o.ownerId)&&o.basis==="practical live clinch");
+    for(const clinched of [...guaranteed,...practical]){
       for(const devices of subscriptions.values())for(const device of devices){
         if(device.preferences?.playoffClinch===false)continue;
-        const key="playoff-clinch:"+season+":"+clinched.ownerId+":"+device.id;
+        const isPractical=clinched.basis==="practical live clinch";
+        const key="playoff-clinch:"+season+":"+clinched.ownerId+":"+device.id+(isPractical?":live":"");
         const {error:claimError}=await supabaseAdmin.from("notification_state").insert({state_key:key,state_value:{sent:true,basis:clinched.basis},updated_at:new Date().toISOString()});
         if(claimError?.code==="23505")continue;
         if(claimError)throw claimError;
         try{
-          await sendPush(device,{category:"playoffClinch",title:"🏆 PLAYOFF BERTH CLINCHED",body:clinched.name+" has secured a Dirty P playoff spot. "+(clinched.basis==="mathematically guaranteed"?"No remaining outcome can knock them out.":clinched.basis==="official bracket"?"The playoff bracket confirms it.":clinched.basis==="completed live scoring"?"Confirmed by completed NFL games and live fantasy scoring.":"Confirmed by final regular-season results."),tag:"playoff-clinch:"+season+":"+clinched.ownerId,url:"/playoff-scenarios"});
+          await sendPush(device,{category:"playoffClinch",title:isPractical?"🏆 LIVE PLAYOFF CLINCH":"🏆 PLAYOFF BERTH CLINCHED",body:isPractical?clinched.name+" is effectively in the playoffs based on live scores and remaining players. Subject to unusual outcomes or stat corrections.":clinched.name+" has secured a Dirty P playoff spot. "+(clinched.basis==="mathematically guaranteed"?"No remaining outcome can knock them out.":clinched.basis==="official bracket"?"The playoff bracket confirms it.":clinched.basis==="completed live scoring"?"Confirmed by completed NFL games and live fantasy scoring.":"Confirmed by final regular-season results."),tag:"playoff-clinch:"+season+":"+clinched.ownerId,url:"/playoff-scenarios"});
           pushesSent++;
         }catch(error){
           await supabaseAdmin.from("notification_state").delete().eq("state_key",key);
