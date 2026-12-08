@@ -1300,7 +1300,7 @@ export default async function GoatPage() {
 
         <span>
           {latestCompletedWeek > 0
-            ? `Through ${currentSeason} Week ${latestCompletedWeek}`
+            ? `Through ${currentSeason} Week ${latestCompletedWeek}${leagueData.regularSeasonLiveSettled ? " · pending ESPN verification" : ""}`
             : `${currentSeason} Season`}
         </span>
       </nav>
